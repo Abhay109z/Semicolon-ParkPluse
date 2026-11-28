@@ -36,6 +36,23 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Keyless OpenStreetMap fallback (Leaflet) */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: #E5E5E5;
+  z-index: 0;
+}
+
+.pp-pin-host {
+  background: transparent;
+  border: none;
+}
+
+.pp-pin {
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

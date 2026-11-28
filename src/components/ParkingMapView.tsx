@@ -17,6 +17,21 @@ import {
   formatInr,
   getOccupancyStats,
 } from '../utils/parkingEnrichment';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+
+const escapeHtml = (value: string): string =>
+  value.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      })[c] as string,
+  );
 
 export interface DiscoveredGooglePlace {
   id: string;
@@ -340,6 +355,165 @@ const DualRouteController: React.FC<DualRouteControllerProps> = ({
   return null;
 };
 
+interface LeafletFallbackMapProps {
+  destination: { name: string; location: LatLngLiteral };
+  driverOrigin: LatLngLiteral;
+  lots: ParkingLot[];
+  spotRelays: SpotRelayListing[];
+  selectedLotId: string | null;
+  liveLockedLotIds: Set<string>;
+  onSelectLot: (lotId: string) => void;
+  onClaimSpotRelay: (relayId: string) => void;
+}
+
+/**
+ * Keyless real-map fallback rendered with Leaflet + OpenStreetMap tiles.
+ * Used whenever Google Maps is unavailable (no API key / auth error) so the
+ * map stays fully interactive with live lot, relay and route data.
+ */
+const LeafletFallbackMap: React.FC<LeafletFallbackMapProps> = ({
+  destination,
+  driverOrigin,
+  lots,
+  spotRelays,
+  selectedLotId,
+  liveLockedLotIds,
+  onSelectLot,
+  onClaimSpotRelay,
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerRef = useRef<L.LayerGroup | null>(null);
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+    const map = L.map(containerRef.current, {
+      center: [destination.location.lat, destination.location.lng],
+      zoom: 15,
+      zoomControl: true,
+      attributionControl: true,
+    });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
+    layerRef.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      layerRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = layerRef.current;
+    if (!map || !layer) return;
+
+    layer.clearLayers();
+    const bounds = L.latLngBounds([]);
+
+    const addPin = (
+      point: LatLngLiteral,
+      html: string,
+      opts: { onClick?: () => void; title?: string } = {},
+    ) => {
+      const marker = L.marker([point.lat, point.lng], {
+        icon: L.divIcon({ html, className: 'pp-pin-host', iconSize: [0, 0] }),
+        title: opts.title,
+        keyboard: false,
+      });
+      if (opts.onClick) marker.on('click', opts.onClick);
+      marker.addTo(layer);
+      bounds.extend([point.lat, point.lng]);
+    };
+
+    const addLeg = (from: LatLngLiteral, to: LatLngLiteral, color: string) => {
+      L.polyline(
+        [
+          [from.lat, from.lng],
+          [to.lat, to.lng],
+        ],
+        { color, weight: 4, dashArray: '8 10', opacity: 0.9 },
+      ).addTo(layer);
+    };
+
+    addLeg(driverOrigin, destination.location, '#F97316');
+    bounds.extend([driverOrigin.lat, driverOrigin.lng]);
+    bounds.extend([destination.location.lat, destination.location.lng]);
+
+    const selectedLot = lots.find((l) => l.id === selectedLotId) ?? null;
+    if (selectedLot) {
+      addLeg(destination.location, selectedLot.entryGateLocation, '#0D0D0D');
+      bounds.extend([selectedLot.entryGateLocation.lat, selectedLot.entryGateLocation.lng]);
+    }
+
+    addPin(
+      driverOrigin,
+      '<div class="pp-pin px-2.5 py-1 rounded-md bg-[#0D0D0D] text-white text-[11px] font-semibold border border-white/40 shadow-md">You</div>',
+      { title: 'Driver approach origin' },
+    );
+
+    addPin(
+      destination.location,
+      `<div class="pp-pin px-2.5 py-1 rounded-md bg-[#0D0D0D] text-white text-[11px] font-bold border-2 border-[#F97316] shadow-lg">${escapeHtml(destination.name)}</div>`,
+      { title: `Destination: ${destination.name}` },
+    );
+
+    spotRelays
+      .filter((relay) => relay.status !== 'completed')
+      .forEach((relay) => {
+        const minsLeft = Math.max(1, Math.ceil((relay.leavingAt - Date.now()) / 60000));
+        addPin(
+          relay.location,
+          `<div class="pp-pin px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] text-white border-2 border-[#F97316] text-[11px] font-bold shadow-lg">Relay ${minsLeft}m · ${relay.status === 'claimed' ? 'Claimed' : 'Claim'}</div>`,
+          { onClick: () => onClaimSpotRelay(relay.id), title: `Spot Relay: ${relay.lotName}` },
+        );
+      });
+
+    lots.forEach((lot) => {
+      const stats = getOccupancyStats(lot);
+      const forecast = lot.arrivalForecast ?? computeFallbackArrivalForecast(lot);
+      const isSelected = lot.id === selectedLotId;
+      const isLiveAmberLocked = liveLockedLotIds.has(lot.id);
+      const isFull = stats.available + stats.leavingSoon === 0;
+      const tone = isLiveAmberLocked
+        ? 'bg-[#F59E0B] text-[#0D0D0D] border-white'
+        : isSelected
+          ? 'bg-[#F97316] text-white border-white'
+          : isFull
+            ? 'bg-neutral-700 text-neutral-300 border-neutral-500'
+            : 'bg-white text-[#0D0D0D] border-neutral-300';
+
+      addPin(
+        lot.location,
+        `<div class="pp-pin px-2.5 py-1.5 rounded-lg border text-xs font-bold shadow-md ${tone}">${escapeHtml(lot.name)} · ${formatInr(lot.dynamicHourlyRate)}</div>`,
+        { onClick: () => onSelectLot(lot.id), title: `Open ${lot.name} · ${forecast.score}% Arrival Confidence` },
+      );
+    });
+
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [48, 48], maxZoom: 16 });
+    }
+  }, [
+    destination.location.lat,
+    destination.location.lng,
+    destination.name,
+    driverOrigin.lat,
+    driverOrigin.lng,
+    selectedLotId,
+    lots,
+    spotRelays,
+    liveLockedLotIds,
+    onSelectLot,
+    onClaimSpotRelay,
+  ]);
+
+  return <div ref={containerRef} className="w-full h-full min-h-[480px]" />;
+};
+
 interface ParkingMapViewProps {
   destination: { name: string; address: string; location: LatLngLiteral };
   driverOrigin: LatLngLiteral;
@@ -392,117 +566,31 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   }
 
   if (!mapsEnabled || mapsAuthError) {
-    const allCoords: LatLngLiteral[] = [
-      destination.location,
-      driverOrigin,
-      ...lots.map((l) => l.location),
-      ...spotRelays.filter((r) => r.status !== 'completed').map((r) => r.location),
-    ];
-    const lats = allCoords.map((c) => c.lat);
-    const lngs = allCoords.map((c) => c.lng);
-    const minLat = Math.min(...lats) - 0.004;
-    const maxLat = Math.max(...lats) + 0.004;
-    const minLng = Math.min(...lngs) - 0.004;
-    const maxLng = Math.max(...lngs) + 0.004;
-    const toPercent = (pt: LatLngLiteral) => ({
-      left: `${Math.max(8, Math.min(92, ((pt.lng - minLng) / Math.max(0.0001, maxLng - minLng)) * 100))}%`,
-      top: `${Math.max(12, Math.min(84, (1 - (pt.lat - minLat) / Math.max(0.0001, maxLat - minLat)) * 100))}%`,
-    });
-
-    const destPos = toPercent(destination.location);
-    const driverPos = toPercent(driverOrigin);
-
     return (
-      <div className="relative w-full h-full min-h-[560px] rounded-2xl overflow-hidden border border-black/10 bg-[#171717] text-white shadow-md shadow-black/10 flex flex-col">
+      <div className="relative w-full h-full min-h-[560px] rounded-2xl overflow-hidden border border-black/10 bg-white shadow-md shadow-black/10 flex flex-col">
         <div className="px-4 py-3 bg-[#0D0D0D] border-b border-neutral-800 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div>
-            <span className="font-bold text-[#F97316]">Interactive ParkPluse Spatial Grid</span>
+            <span className="font-bold text-[#F97316]">ParkPluse Live Map</span>
             <span className="text-neutral-400 ml-2">
               {destination.name} · {lots.length} live bays & {spotRelays.filter((r) => r.status !== 'completed').length} relays
             </span>
           </div>
-          <span className="text-[11px] text-amber-300">
-            Configure a valid Google Maps key in Settings &gt; Secrets for live map tiles
+          <span className="text-[11px] text-emerald-300">
+            Live OpenStreetMap · interactive · no API key required
           </span>
         </div>
 
-        <div className="relative flex-1 overflow-hidden bg-[radial-gradient(rgba(255,255,255,0.12)_1px,transparent_1px)] bg-[size:28px_28px]">
-          {/* Driver Origin */}
-          <div
-            style={{ left: driverPos.left, top: driverPos.top }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 z-10 px-2.5 py-1 rounded-md bg-[#0D0D0D] text-white text-[11px] font-semibold border border-white/40 shadow-md"
-          >
-            You
-          </div>
-
-          {/* Destination Pin */}
-          <div
-            style={{ left: destPos.left, top: destPos.top }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 z-20 px-2.5 py-1 rounded-md bg-[#0D0D0D] text-white text-[11px] font-bold border-2 border-[#F97316] shadow-lg whitespace-nowrap"
-          >
-            {destination.name}
-          </div>
-
-          {/* Spot Relays */}
-          {spotRelays
-            .filter((r) => r.status !== 'completed')
-            .map((relay) => {
-              const pos = toPercent(relay.location);
-              const minsLeft = Math.max(1, Math.ceil((relay.leavingAt - Date.now()) / 60000));
-              return (
-                <button
-                  key={relay.id}
-                  type="button"
-                  onClick={() => onClaimSpotRelay(relay.id)}
-                  style={{ left: pos.left, top: pos.top }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 z-30 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] text-white border-2 border-[#F97316] text-[11px] font-bold shadow-lg cursor-pointer whitespace-nowrap"
-                >
-                  <Clock className="w-3 h-3 text-[#F97316]" />
-                  <span>
-                    Relay {minsLeft}m · {relay.status === 'claimed' ? 'Claimed' : 'Claim'}
-                  </span>
-                </button>
-              );
-            })}
-
-          {/* Live Parking Lot Pins */}
-          {lots.map((lot) => {
-            const pos = toPercent(lot.location);
-            const stats = getOccupancyStats(lot);
-            const forecast = lot.arrivalForecast ?? computeFallbackArrivalForecast(lot);
-            const isSelected = lot.id === selectedLotId;
-            const isLiveAmberLocked = liveLockedLotIds.has(lot.id);
-            const openTotal = stats.available + stats.leavingSoon;
-            const isFull = openTotal === 0;
-
-            return (
-              <button
-                key={lot.id}
-                type="button"
-                onClick={() => onSelectLot(lot.id)}
-                style={{ left: pos.left, top: pos.top }}
-                title={`${lot.name} — ${formatInr(lot.dynamicHourlyRate)}/hr · ${forecast.score}% Arrival Confidence`}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold shadow-md transition-transform cursor-pointer whitespace-nowrap tabular-nums ${
-                  isSelected ? 'z-40 scale-105' : 'z-25'
-                } ${
-                  isLiveAmberLocked
-                    ? 'bg-[#F59E0B] text-[#0D0D0D] border-white'
-                    : isSelected
-                      ? 'bg-[#F97316] text-white border-white'
-                      : isFull
-                        ? 'bg-neutral-700 text-neutral-300 border-neutral-500'
-                        : 'bg-white text-[#0D0D0D] border-neutral-300 hover:border-[#F97316]'
-                }`}
-              >
-                {isLiveAmberLocked && <Lock className="w-3 h-3 shrink-0" />}
-                <span className="max-w-[140px] truncate">{lot.name}</span>
-                <span className="font-mono">{formatInr(lot.dynamicHourlyRate)}</span>
-                <span className={isSelected ? 'text-orange-100' : 'text-emerald-700'}>
-                  {isLiveAmberLocked ? 'Locked' : isFull ? 'Full' : `${forecast.score}%`}
-                </span>
-              </button>
-            );
-          })}
+        <div className="relative flex-1 overflow-hidden">
+          <LeafletFallbackMap
+            destination={destination}
+            driverOrigin={driverOrigin}
+            lots={lots}
+            spotRelays={spotRelays}
+            selectedLotId={selectedLotId}
+            liveLockedLotIds={liveLockedLotIds}
+            onSelectLot={onSelectLot}
+            onClaimSpotRelay={onClaimSpotRelay}
+          />
         </div>
 
         <div className="px-4 py-2.5 bg-[#0D0D0D] border-t border-neutral-800 text-xs text-neutral-300 flex flex-wrap items-center justify-between gap-2">
