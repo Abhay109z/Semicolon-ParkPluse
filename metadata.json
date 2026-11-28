@@ -1,0 +1,6 @@
+{
+  "name": "Bayline",
+  "description": "Real-time urban parking discovery, atomic bay reservations with QR gate access, crowdsourced departure matching, and camera-based occupancy intelligence.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
