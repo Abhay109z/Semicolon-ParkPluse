@@ -205,7 +205,7 @@ export default function App() {
   const [toasts, setToasts] = useState<RealtimeToastEvent[]>([]);
 
   // Gemini AI Suite State (Copilot Agent, AI Parking Prediction, Owner Yield Assistant)
-  const [geminiSubTab, setGeminiSubTab] = useState<GeminiSubTab>('copilot');
+  const [geminiSubTab, setGeminiSubTab] = useState<GeminiSubTab>('vision');
   const [copilotLoading, setCopilotLoading] = useState(false);
   const [ownerAiLoading, setOwnerAiLoading] = useState(false);
   const [predictionLoading, setPredictionLoading] = useState(false);
@@ -1941,7 +1941,7 @@ export default function App() {
               </div>
 
               {/* Discovery Filters + EV Plug + Footprint + Quick Cities */}
-              <div className="bg-white border border-black/10 rounded-2xl p-3.5 shadow-md shadow-black/10 flex flex-col gap-3">
+              <div className="bg-white border border-black/10 rounded-2xl p-3.5 card-shadow flex flex-col gap-3">
                 <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <div
@@ -2074,7 +2074,7 @@ export default function App() {
                 {/* Left Column */}
                 <div className="lg:col-span-5 flex flex-col gap-4">
                   {selectedLot && selectedLotStats && selectedLotForecast && selectedDoorstepEstimate && (
-                    <div className="bg-white border border-black/10 rounded-2xl p-5 shadow-md shadow-black/10 space-y-4">
+                    <div className="bg-white border border-black/10 rounded-2xl p-5 card-shadow space-y-4">
                       {/* Header: Name + Live ₹ Rate + Flash Dead-Hour */}
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -2290,7 +2290,7 @@ export default function App() {
                   )}
 
                   {/* Scrollable Nearby Lots List Ranked by Dual-Coordinate Doorstep Time */}
-                  <div className="bg-white border border-black/10 rounded-2xl shadow-md shadow-black/10 overflow-hidden flex-1 flex flex-col">
+                  <div className="bg-white border border-black/10 rounded-2xl card-shadow overflow-hidden flex-1 flex flex-col">
                     <div className="px-4 py-3 border-b border-neutral-200 bg-neutral-50 flex items-center justify-between text-xs">
                       <span className="font-bold text-[#0D0D0D]">Nearby Smart Facilities</span>
                       <span className="text-neutral-500">Ranked by Total Doorstep Time</span>
@@ -2544,18 +2544,18 @@ export default function App() {
           )}
         </main>
 
-        {/* Floating Quick-Launch Gemini Copilot Button (when outside Gemini AI tab) */}
+        {/* Floating Quick-Launch Gemini AI Button (when outside Gemini AI tab) */}
         {activeTab !== 'ai' && (
           <button
             type="button"
             onClick={() => {
-              setGeminiSubTab('copilot');
+              setGeminiSubTab('vision');
               setActiveTab('ai');
             }}
             className="fixed bottom-4 left-4 z-40 px-4 py-2.5 rounded-xl bg-[#0D0D0D] text-white border border-white/25 shadow-xl shadow-black/30 hover:bg-neutral-900 transition-colors inline-flex items-center gap-2 text-xs font-semibold cursor-pointer"
           >
             <Bot className="w-4 h-4 text-[#F97316]" />
-            <span>Gemini Copilot & Demo</span>
+            <span>Gemini AI & Demo</span>
           </button>
         )}
 
@@ -2614,10 +2614,10 @@ export default function App() {
         <footer className="border-t border-black/25 bg-[#0D0D0D] text-neutral-400 mt-10">
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
             <span>
-              <strong className="text-white">ParkPluse</strong> · Spot Relay P2P · Dual-Coordinate Doorstep ETA · Blocked Car Privacy Relay · Micro-Shopfront · Convoy B2B2C
+              <strong className="text-white">ParkPluse</strong> — find, reserve, and pay for parking.
             </span>
-            <span className="text-[#F97316] font-mono">
-              Zero-Hardware MERN + Socket.io + Google Maps India
+            <span className="text-neutral-500">
+              Built for Indian cities
             </span>
           </div>
         </footer>

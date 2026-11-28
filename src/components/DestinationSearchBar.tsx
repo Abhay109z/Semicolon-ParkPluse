@@ -225,7 +225,7 @@ export const DestinationSearchBar: React.FC<DestinationSearchBarProps> = ({
   locatingUser,
 }) => {
   return (
-    <div className="bg-white border border-black/10 rounded-2xl p-3 shadow-md shadow-black/10 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+    <div className="bg-white border border-black/10 rounded-2xl p-3 card-shadow flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
       {mapsEnabled ? (
         <PlacesAutocompleteInput
           destination={destination}

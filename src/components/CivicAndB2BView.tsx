@@ -150,7 +150,7 @@ export const CivicAndB2BView: React.FC<CivicAndB2BViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-black/10 rounded-2xl p-5 shadow-md shadow-black/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border border-black/10 rounded-2xl p-5 card-shadow flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#0D0D0D] tracking-tight">
             Plate Relay, Event Waves & Camera Feed

@@ -557,7 +557,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
   if (mapsLoading) {
     return (
-      <div className="relative w-full h-full min-h-[560px] rounded-2xl overflow-hidden border border-black/10 bg-white shadow-md shadow-black/10 flex flex-col items-center justify-center p-6 text-center">
+      <div className="relative w-full h-full min-h-[560px] rounded-2xl overflow-hidden border border-black/10 bg-white card-shadow flex flex-col items-center justify-center p-6 text-center">
         <div className="w-8 h-8 rounded-full border-2 border-[#F97316] border-t-transparent animate-spin mb-3" />
         <p className="text-sm font-bold text-[#0D0D0D]">Connecting to Google Maps India...</p>
         <p className="text-xs text-neutral-500 mt-1">Loading live spatial discovery & dual-coordinate routing</p>
@@ -567,7 +567,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
   if (!mapsEnabled || mapsAuthError) {
     return (
-      <div className="relative w-full h-full min-h-[560px] rounded-2xl overflow-hidden border border-black/10 bg-white shadow-md shadow-black/10 flex flex-col">
+      <div className="relative w-full h-full min-h-[560px] rounded-2xl overflow-hidden border border-black/10 bg-white card-shadow flex flex-col">
         <div className="px-4 py-3 bg-[#0D0D0D] border-b border-neutral-800 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div>
             <span className="font-bold text-[#F97316]">ParkPluse Live Map</span>

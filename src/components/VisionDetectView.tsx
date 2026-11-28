@@ -102,7 +102,7 @@ export const VisionDetectView: React.FC<VisionDetectViewProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="bg-white border border-black/10 rounded-2xl p-4 shadow-md shadow-black/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border border-black/10 rounded-2xl p-4 card-shadow flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-1 p-1 bg-neutral-100 rounded-xl border border-neutral-200">
           {PRESET_CAMERA_FEEDS.map((feed) => {
             const isSelected = !customImageDataUrl && selectedFeedId === feed.id;

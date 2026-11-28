@@ -138,7 +138,7 @@ export const GatePassView: React.FC<GatePassViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-black/10 rounded-2xl p-5 shadow-md shadow-black/10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white border border-black/10 rounded-2xl p-5 card-shadow flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#0D0D0D] tracking-tight">
             QR / OTP Gate Pass, Spot Relay & Zero-Turnaround Shield

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Bot,
   Camera,
   CheckCircle2,
   Cpu,
@@ -25,7 +24,7 @@ import type {
 import { formatInr } from '../utils/parkingEnrichment';
 import { VisionDetectView } from './VisionDetectView';
 
-export type GeminiSubTab = 'copilot' | 'vision' | 'prediction' | 'owner';
+export type GeminiSubTab = 'vision' | 'prediction' | 'owner';
 
 interface GeminiAiHubViewProps {
   subTab: GeminiSubTab;
@@ -49,14 +48,6 @@ interface GeminiAiHubViewProps {
   onQuickLockRecommendedLot: (lotId: string) => void;
   onRunDemoStep: (stepId: number) => Promise<string>;
 }
-
-const DRIVER_QUICK_PROMPTS = [
-  'Find the fastest EV charging spot near me and lock it for 2 hours',
-  'Show me the cheapest Leftover-Nook or 2W bay under ₹50/hr',
-  'Broadcast that I am leaving my spot in 5 mins for ₹30 Spot Relay credits',
-  'Trigger a privacy-first Blocked Car siren for CG-07-EV-4102 at Gate 2',
-  'Book a Wave B staggered convoy pass for Sector-9 Hospital',
-];
 
 const OWNER_QUICK_PROMPTS = [
   'Audit my portfolio revenue and run a Dead-Hour Flash Yield Sweep now',
@@ -156,7 +147,6 @@ export const GeminiAiHubView: React.FC<GeminiAiHubViewProps> = ({
   onQuickLockRecommendedLot,
   onRunDemoStep,
 }) => {
-  const [driverInput, setDriverInput] = useState('');
   const [ownerInput, setOwnerInput] = useState('');
   const [runningStepId, setRunningStepId] = useState<number | null>(null);
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
@@ -169,7 +159,6 @@ export const GeminiAiHubView: React.FC<GeminiAiHubViewProps> = ({
     try {
       if (stepId === 2) onChangeSubTab('vision');
       if (stepId === 3) onChangeSubTab('prediction');
-      if (stepId === 4 || stepId === 5) onChangeSubTab('copilot');
       if (stepId === 6) onChangeSubTab('owner');
       const msg = await onRunDemoStep(stepId);
       setCompletedSteps((prev) => (prev.includes(stepId) ? prev : [...prev, stepId]));
@@ -199,14 +188,6 @@ export const GeminiAiHubView: React.FC<GeminiAiHubViewProps> = ({
     }
   };
 
-  const handleDriverSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const text = driverInput.trim();
-    if (!text || copilotLoading) return;
-    setDriverInput('');
-    await onSendDriverPrompt(text);
-  };
-
   const handleOwnerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const text = ownerInput.trim();
@@ -218,7 +199,7 @@ export const GeminiAiHubView: React.FC<GeminiAiHubViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header + Mode Switcher */}
-      <div className="bg-white border border-black/10 rounded-2xl p-5 shadow-md shadow-black/10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white border border-black/10 rounded-2xl p-5 card-shadow flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#EA580C]">
             <Sparkles className="w-3.5 h-3.5" />
@@ -228,14 +209,13 @@ export const GeminiAiHubView: React.FC<GeminiAiHubViewProps> = ({
             Gemini Smart Parking Suite
           </h1>
           <p className="text-sm text-neutral-600 mt-1">
-            Live server-side Gemini Vision bay detection, Driver Copilot with Function Calling, 60-minute AI Parking Prediction, and Owner Yield Assistant.
+            Live server-side Gemini Vision bay detection, 60-minute AI Parking Prediction, and Owner Yield Assistant.
           </p>
         </div>
 
         <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-xl border border-neutral-200 overflow-x-auto shrink-0">
           {(
             [
-              { id: 'copilot', label: 'Parking Copilot', icon: Bot },
               { id: 'vision', label: 'Vision Detect', icon: Camera },
               { id: 'prediction', label: 'AI Prediction', icon: TrendingUp },
               { id: 'owner', label: 'Owner Assistant', icon: Store },
@@ -334,112 +314,6 @@ export const GeminiAiHubView: React.FC<GeminiAiHubViewProps> = ({
           </div>
         )}
       </div>
-
-      {/* PANEL 1: GEMINI PARKING COPILOT (DRIVER AGENT WITH FUNCTION CALLING) */}
-      {subTab === 'copilot' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8 bg-white border border-neutral-200 rounded-2xl overflow-hidden flex flex-col">
-            <div className="px-5 py-4 bg-[#0D0D0D] text-white flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#F97316] text-white flex items-center justify-center">
-                  <Bot className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold">Gemini Parking Copilot · Function Calling Agent</h2>
-                  <p className="text-[11px] text-neutral-400">
-                    Can search & rank lots, atomically lock bays, broadcast Spot Relays, trigger Blocked Car sirens, book Convoy passes & switch cities.
-                  </p>
-                </div>
-              </div>
-              <span className="font-mono text-[11px] text-[#F97316] whitespace-nowrap">
-                6 Live Tools
-              </span>
-            </div>
-
-            <div className="p-5 space-y-4 min-h-[340px] max-h-[480px] overflow-y-auto bg-[#FFF8F3]">
-              {driverMessages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div
-                    className={`max-w-[88%] rounded-2xl px-4 py-3 text-xs leading-relaxed ${
-                      msg.role === 'user'
-                        ? 'bg-[#0D0D0D] text-white'
-                        : 'bg-white border border-neutral-200 text-[#0D0D0D]'
-                    }`}
-                  >
-                    <div className="whitespace-pre-wrap">{msg.text}</div>
-                    {msg.toolExecutions && msg.toolExecutions.length > 0 && (
-                      <ToolExecutionList executions={msg.toolExecutions} />
-                    )}
-                  </div>
-                </div>
-              ))}
-              {copilotLoading && (
-                <div className="flex justify-start">
-                  <div className="rounded-2xl px-4 py-3 text-xs bg-white border border-[#FDBA74] text-[#0D0D0D] inline-flex items-center gap-2">
-                    <Cpu className="w-3.5 h-3.5 text-[#F97316] animate-pulse" />
-                    <span>Gemini Agent reasoning & executing live function calls...</span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <form
-              onSubmit={handleDriverSubmit}
-              className="p-4 border-t border-neutral-200 bg-white flex items-center gap-2.5"
-            >
-              <input
-                type="text"
-                value={driverInput}
-                onChange={(e) => setDriverInput(e.target.value)}
-                placeholder={`Ask Gemini Copilot for ${destinationName} (e.g. "Lock fastest EV spot for 2h")...`}
-                className="flex-1 h-11 px-3.5 text-sm bg-white border border-neutral-300 rounded-xl text-[#0D0D0D] focus:outline-none focus:border-[#F97316]"
-              />
-              <button
-                type="submit"
-                disabled={copilotLoading || !driverInput.trim()}
-                className="px-4 h-11 text-xs font-semibold text-white bg-[#F97316] rounded-xl hover:bg-[#EA580C] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>Send</span>
-              </button>
-            </form>
-          </div>
-
-          <div className="lg:col-span-4 bg-white border border-neutral-200 rounded-2xl p-5 space-y-4">
-            <div>
-              <h3 className="text-sm font-bold text-[#0D0D0D]">1-Click Agent Commands</h3>
-              <p className="text-xs text-neutral-600 mt-0.5">
-                Trigger genuine Gemini Function Calling executions that mutate the live app & Socket.io state:
-              </p>
-            </div>
-            <div className="space-y-2">
-              {DRIVER_QUICK_PROMPTS.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  disabled={copilotLoading}
-                  onClick={() => void onSendDriverPrompt(q)}
-                  className="w-full text-left p-3 rounded-xl border border-neutral-200 hover:border-[#F97316] hover:bg-[#FFF7ED] text-xs font-medium text-[#0D0D0D] transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
-            <div className="pt-3 border-t border-neutral-200 text-[11px] text-neutral-600 space-y-1 font-mono">
-              <div className="font-semibold text-[#0D0D0D]">Registered Function Tools:</div>
-              <div>· search_and_rank_parking()</div>
-              <div>· lock_parking_bay()</div>
-              <div>· broadcast_spot_relay()</div>
-              <div>· send_blocked_car_siren()</div>
-              <div>· reserve_convoy_pass()</div>
-              <div>· switch_city_destination()</div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* PANEL 2: GEMINI VISION SMART PARKING DETECTION */}
       {subTab === 'vision' && (

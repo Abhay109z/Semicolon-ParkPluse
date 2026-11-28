@@ -122,7 +122,7 @@ export const OwnerConsoleView: React.FC<OwnerConsoleViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-black/10 rounded-2xl p-5 shadow-md shadow-black/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white border border-black/10 rounded-2xl p-5 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#0D0D0D] tracking-tight">
             Host Portal · Micro-Shopfront & Automated Yield Engine
