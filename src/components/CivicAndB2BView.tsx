@@ -38,6 +38,7 @@ interface CivicAndB2BViewProps {
     assignedLotName: string;
   }) => Promise<{ error: string | null; pass?: ConvoyPass }>;
   onSyncVisionToLot: (lotId: string, analysis: VisionAnalysisResult) => void;
+  demoVisionAnalysis?: VisionAnalysisResult | null;
 }
 
 type SubPanel = 'blocked' | 'convoy' | 'vision';
@@ -53,6 +54,7 @@ export const CivicAndB2BView: React.FC<CivicAndB2BViewProps> = ({
   onAckBlockedCarAlert,
   onReserveConvoyPass,
   onSyncVisionToLot,
+  demoVisionAnalysis,
 }) => {
   const [subPanel, setSubPanel] = useState<SubPanel>('blocked');
 
@@ -73,7 +75,8 @@ export const CivicAndB2BView: React.FC<CivicAndB2BViewProps> = ({
   const [attendeeName, setAttendeeName] = useState(defaultUserName || 'Guest Attendee');
   const [convoyPlate, setConvoyPlate] = useState(defaultPlate || 'CG-07-EV-4102');
   const [bookingConvoy, setBookingConvoy] = useState(false);
-  const [latestConvoyPass, setLatestConvoyPass] = useState<ConvoyPass | null>(convoyPasses[0] ?? null);
+  const [latestConvoyPass, setLatestConvoyPass] = useState<ConvoyPass | null>(null);
+  const activeConvoyPass = latestConvoyPass ?? convoyPasses[0] ?? null;
   const [convoyFeedback, setConvoyFeedback] = useState<string | null>(null);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
 
@@ -486,24 +489,24 @@ export const CivicAndB2BView: React.FC<CivicAndB2BViewProps> = ({
           {/* Right: Issued Convoy Pass Preview */}
           <div className="lg:col-span-5 bg-white border border-neutral-200 rounded-2xl p-6 space-y-4">
             <h3 className="text-base font-bold text-[#0D0D0D]">Guaranteed Convoy Pass</h3>
-            {!latestConvoyPass ? (
+            {!activeConvoyPass ? (
               <p className="text-xs text-neutral-600">
                 Book any staggered wave on the left to generate a live B2B2C Convoy QR Pass with guaranteed micro-lot allocation.
               </p>
             ) : (
               <div className="space-y-4">
                 <div className="flex items-center gap-4 pb-4 border-b border-neutral-200">
-                  <QrCodeMatrix value={latestConvoyPass.qrToken} size={132} />
+                  <QrCodeMatrix value={activeConvoyPass.qrToken} size={132} />
                   <div className="space-y-1.5 text-xs">
-                    <div className="font-mono font-bold text-[#F97316]">{latestConvoyPass.id}</div>
-                    <div className="font-bold text-sm text-[#0D0D0D]">{latestConvoyPass.venueName}</div>
+                    <div className="font-mono font-bold text-[#F97316]">{activeConvoyPass.id}</div>
+                    <div className="font-bold text-sm text-[#0D0D0D]">{activeConvoyPass.venueName}</div>
                     <div className="text-neutral-600">
-                      Wave: <strong className="text-[#0D0D0D]">{latestConvoyPass.arrivalWindow}</strong>
+                      Wave: <strong className="text-[#0D0D0D]">{activeConvoyPass.arrivalWindow}</strong>
                     </div>
                     <div className="font-mono text-[#0D0D0D]">
-                      OTP: <strong>{latestConvoyPass.otpCode}</strong> · {latestConvoyPass.vehiclePlate}
+                      OTP: <strong>{activeConvoyPass.otpCode}</strong> · {activeConvoyPass.vehiclePlate}
                     </div>
-                    <div className="text-neutral-600">Lot: {latestConvoyPass.assignedLotName}</div>
+                    <div className="text-neutral-600">Lot: {activeConvoyPass.assignedLotName}</div>
                   </div>
                 </div>
                 {convoyPasses.length > 0 && (
@@ -532,7 +535,11 @@ export const CivicAndB2BView: React.FC<CivicAndB2BViewProps> = ({
 
       {/* PANEL 3: Camera-First Vision AI */}
       {subPanel === 'vision' && (
-        <VisionDetectView lots={lots} onSyncVisionToLot={onSyncVisionToLot} />
+        <VisionDetectView
+          lots={lots}
+          externalAnalysis={demoVisionAnalysis}
+          onSyncVisionToLot={onSyncVisionToLot}
+        />
       )}
     </div>
   );

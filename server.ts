@@ -114,6 +114,24 @@ function sanitizeString(value: unknown, maxLen: number, fallback = ''): string {
   return value.trim().slice(0, maxLen);
 }
 
+function getRuntimeMapsApiKey(): string {
+  const candidates = [
+    process.env.VITE_GOOGLE_MAPS_API_KEY,
+    process.env.GOOGLE_MAPS_API_KEY,
+  ];
+  for (const raw of candidates) {
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim();
+    if (
+      trimmed.length >= 20 &&
+      !/^(MY_|YOUR_|REPLACE_|PLACEHOLDER)/i.test(trimmed)
+    ) {
+      return trimmed;
+    }
+  }
+  return '';
+}
+
 function formatGeminiError(err: unknown, fallback: string): { status: number; message: string } {
   const raw = err instanceof Error ? err.message : fallback;
   if (raw.includes('not configured')) {
@@ -283,7 +301,7 @@ async function startServer() {
     void runDeadHourYieldSweep();
   }, WORKER_INTERVAL_MS);
 
-  // --- Health, Embeddable Convoy Widget & Bootstrap ---
+  // --- Health, Runtime Public Config, Embeddable Convoy Widget & Bootstrap ---
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
@@ -291,8 +309,16 @@ async function startServer() {
       storage: getStorageMode(),
       realtime: 'socket.io',
       geminiConfigured: Boolean(getGenAIClient()),
+      mapsConfigured: Boolean(getRuntimeMapsApiKey()),
       connectedClients: io.engine.clientsCount,
       timestamp: Date.now(),
+    });
+  });
+
+  app.get('/api/config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      mapsApiKey: getRuntimeMapsApiKey(),
     });
   });
 
@@ -1602,9 +1628,28 @@ Keep the summary concise (1 sentence) describing overall bay availability.`;
 
   if (IS_PROD) {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*splat', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    const indexHtmlPath = path.join(distDir, 'index.html');
+    const cachedIndexHtml = fs.existsSync(indexHtmlPath)
+      ? fs.readFileSync(indexHtmlPath, 'utf8')
+      : '';
+
+    app.use(express.static(distDir, { index: false }));
+    app.get(['/', '/{*splat}'], (_req, res) => {
+      if (!cachedIndexHtml) {
+        res.status(404).send('Production bundle not built.');
+        return;
+      }
+      const runtimeConfig = JSON.stringify({
+        mapsApiKey: getRuntimeMapsApiKey(),
+      })
+        .replace(/</g, '\\u003c')
+        .replace(/>/g, '\\u003e');
+      const injectedHtml = cachedIndexHtml.replace(
+        '</head>',
+        `<script>window.__PARKPLUSE_CONFIG__=${runtimeConfig};</script></head>`
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.type('text/html; charset=utf-8').send(injectedHtml);
     });
   } else {
     const { createServer: createViteServer } = await import('vite');

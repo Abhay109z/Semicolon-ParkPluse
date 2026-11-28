@@ -75,7 +75,31 @@ import { GeminiAiHubView, type GeminiSubTab } from './components/GeminiAiHubView
 type ActiveTab = 'find' | 'pass' | 'ai' | 'civic' | 'owner';
 type FilterMode = 'all' | 'ev' | 'nooks' | 'dead_hour' | 'leaving_soon';
 
-const MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+declare global {
+  interface Window {
+    __PARKPLUSE_CONFIG__?: {
+      mapsApiKey?: string;
+    };
+  }
+}
+
+function sanitizeMapsApiKey(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (trimmed.length < 20 || /^(MY_|YOUR_|REPLACE_|PLACEHOLDER)/i.test(trimmed)) {
+    return '';
+  }
+  return trimmed;
+}
+
+function readInitialMapsApiKey(): string {
+  const fromWindow =
+    typeof window !== 'undefined'
+      ? sanitizeMapsApiKey(window.__PARKPLUSE_CONFIG__?.mapsApiKey)
+      : '';
+  if (fromWindow) return fromWindow;
+  return sanitizeMapsApiKey(import.meta.env.VITE_GOOGLE_MAPS_API_KEY);
+}
 
 // Indian metro & Tier-2/3 city presets (all parking names/addresses come strictly from Google Places API)
 const INDIA_CITY_CENTERS: Array<{ id: string; label: string; location: LatLngLiteral }> = [
@@ -137,6 +161,10 @@ export default function App() {
   const [quotaExceeded, setQuotaExceeded] = useState(false);
 
   // Guest Login & Client Registration Portal session (strictly in React memory, never localStorage)
+  const [mapsApiKey, setMapsApiKey] = useState<string>(() => readInitialMapsApiKey());
+  const [mapsConfigLoading, setMapsConfigLoading] = useState<boolean>(() => !readInitialMapsApiKey());
+  const [mapsAuthError, setMapsAuthError] = useState(false);
+
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [startingGuest, setStartingGuest] = useState(false);
@@ -207,14 +235,82 @@ export default function App() {
   const [ownerAiLoading, setOwnerAiLoading] = useState(false);
   const [predictionLoading, setPredictionLoading] = useState(false);
   const [predictionError, setPredictionError] = useState<string | null>(null);
-  const [aiPrediction, setAiPrediction] = useState<GeminiParkingPrediction | null>(null);
-  const [demoVisionAnalysis, setDemoVisionAnalysis] = useState<VisionAnalysisResult | null>(null);
+  const [aiPrediction, setAiPrediction] = useState<GeminiParkingPrediction | null>(() => ({
+    destinationName: 'Bhilai / Durg',
+    generatedAt: Date.now(),
+    surgeRisk: 'Moderate',
+    bestArrivalWindow: 'Next 15–20 mins (before peak market surge)',
+    recommendedLotId: 'micro-market-apron',
+    recommendedLotName: 'Nehru Nagar Shopfront Apron (Flash Deal)',
+    recommendedAction: 'Lock Flash Dead-Hour bay at ₹15/hr now or reserve CCS2 EV-01 at Sector-6 Plaza.',
+    summary:
+      'Sample Forecast Preview — Occupancy is rising toward evening retail peak (+30m to +45m). Nehru Nagar Apron currently has 75% open capacity with Flash Dead-Hour -40% active. Click "Run AI Parking Prediction" for a live Gemini forecast.',
+    estimatedSavingsInr: 45,
+    timeline: [
+      { offsetLabel: 'Now', predictedOccupancyPct: 44, predictedRateInr: 30, confidencePct: 92 },
+      { offsetLabel: '+15m', predictedOccupancyPct: 56, predictedRateInr: 35, confidencePct: 89 },
+      { offsetLabel: '+30m', predictedOccupancyPct: 72, predictedRateInr: 45, confidencePct: 86 },
+      { offsetLabel: '+45m', predictedOccupancyPct: 84, predictedRateInr: 55, confidencePct: 82 },
+      { offsetLabel: '+60m', predictedOccupancyPct: 78, predictedRateInr: 50, confidencePct: 79 },
+    ],
+    keySignals: [
+      '3 live P2P Spot Relays broadcasting within 500m (+₹30 handover credits active)',
+      'Nehru Nagar Shopfront Apron below 30% occupancy — Flash Dead-Hour -40% triggered',
+      'Sector-6 EV Plaza has 1 CCS2 DC Fast (60kW) + 1 Type 2 AC (11kW) open right now',
+    ],
+    model: 'sample-preview',
+  }));
+  const [demoVisionAnalysis, setDemoVisionAnalysis] = useState<VisionAnalysisResult | null>(() => ({
+    feedId: 'cam_garage',
+    feedLabel: 'Level 2 Covered Deck — Camera North-01 (Sample Preview)',
+    totalBays: 6,
+    freeCount: 3,
+    occupiedCount: 3,
+    inferenceMs: 640,
+    summary:
+      'Sample Vision Preview — Detected 3 open bays (A2, B1, B3) and 3 occupied vehicles from overhead CCTV feed. Click "Run Vision Detection" to execute live Gemini Vision analysis.',
+    analyzedAt: Date.now(),
+    bays: [
+      { bayCode: 'A1', status: 'occupied', vehicleType: 'Compact SUV', plateHint: 'CG-07-EV-4102', confidence: 0.96, bbox: [130, 80, 470, 330] },
+      { bayCode: 'A2', status: 'free', vehicleType: 'None', plateHint: 'Empty Bay', confidence: 0.98, bbox: [130, 370, 470, 620] },
+      { bayCode: 'A3', status: 'occupied', vehicleType: 'Hatchback', plateHint: 'MH-12-AB-8839', confidence: 0.94, bbox: [130, 660, 470, 910] },
+      { bayCode: 'B1', status: 'free', vehicleType: 'None', plateHint: 'Empty Bay', confidence: 0.97, bbox: [540, 80, 880, 330] },
+      { bayCode: 'B2', status: 'occupied', vehicleType: 'Electric Sedan', plateHint: 'KA-01-MJ-2045', confidence: 0.95, bbox: [540, 370, 880, 620] },
+      { bayCode: 'B3', status: 'free', vehicleType: 'None', plateHint: 'Empty Bay', confidence: 0.96, bbox: [540, 660, 880, 910] },
+    ],
+  }));
   const [driverAiMessages, setDriverAiMessages] = useState<GeminiChatMessage[]>([
     {
       id: 'welcome-driver-ai',
       role: 'model',
       text: 'Hi! I am ParkPluse Gemini Parking Copilot. Tell me what you need—I can rank nearby lots by Dual-Coordinate Doorstep Time, atomically lock an EV or Leftover-Nook bay, broadcast a 5-min Spot Relay, trigger a privacy-first Blocked Car siren, or reserve a Convoy pass.',
-      timestamp: Date.now(),
+      timestamp: Date.now() - 120000,
+    },
+    {
+      id: 'sample-driver-u1',
+      role: 'user',
+      text: 'Find the fastest EV charging spot near Bhilai and lock bay EV-03 for 2 hours.',
+      timestamp: Date.now() - 95000,
+    },
+    {
+      id: 'sample-driver-m1',
+      role: 'model',
+      text: 'Sample Execution Preview — Ranked nearby EV hubs by Dual-Coordinate Doorstep Time and locked Bay EV-03 (60kW CCS2 DC Fast) at Sector-6 Fast-Charge EV Plaza. Live Gate Pass PKP-LIVE-8841 (OTP 482916) is active in your Gate Pass tab. Send any prompt below to run a live Gemini tool call!',
+      toolExecutions: [
+        {
+          toolName: 'search_and_rank_parking',
+          args: { needEv: true, plugType: 'CCS2 DC Fast' },
+          result: { topMatch: 'Sector-6 Fast-Charge EV Plaza', doorstepMins: 7, rateInr: 90, openEvBays: 2 },
+          status: 'ok',
+        },
+        {
+          toolName: 'lock_parking_bay',
+          args: { lotId: 'micro-ev-plaza', bayCode: 'EV-03', bookedHours: 2, vehiclePlate: 'CG-07-EV-4102' },
+          result: { bookingId: 'PKP-LIVE-8841', otpCode: '482916', status: 'occupied', totalDueInr: 180 },
+          status: 'ok',
+        },
+      ],
+      timestamp: Date.now() - 90000,
     },
   ]);
   const [ownerAiMessages, setOwnerAiMessages] = useState<GeminiChatMessage[]>([
@@ -222,7 +318,33 @@ export default function App() {
       id: 'welcome-owner-ai',
       role: 'model',
       text: 'Welcome to Gemini Owner Assistant. Ask me to audit your ₹ revenue, tune Dead-Hour Flash Discounts or EV add-on rates, trigger a Socket.io yield sweep, pause/resume your micro-shopfront, or verify an incoming driver OTP.',
-      timestamp: Date.now(),
+      timestamp: Date.now() - 120000,
+    },
+    {
+      id: 'sample-owner-u1',
+      role: 'user',
+      text: 'Audit my portfolio revenue and run a Dead-Hour Flash Yield Sweep now.',
+      timestamp: Date.now() - 80000,
+    },
+    {
+      id: 'sample-owner-m1',
+      role: 'model',
+      text: 'Sample Execution Preview — Audited 3 active micro-shopfronts (₹535 tracked session revenue across 4 bookings, ₹480 Punctuality Cashback pool) and triggered a Dead-Hour Flash Discount (-40%) for Nehru Nagar Shopfront Apron (25% occupancy). Send any command below to run live host tool calls!',
+      toolExecutions: [
+        {
+          toolName: 'get_owner_portfolio_summary',
+          args: {},
+          result: { activeLots: 3, totalSessions: 4, totalRevenueInr: 535, penaltyPoolInr: 480 },
+          status: 'ok',
+        },
+        {
+          toolName: 'run_dead_hour_yield_sweep',
+          args: { thresholdPct: 30, flashDiscountPct: 40 },
+          result: { flashTriggeredLots: ['Nehru Nagar Shopfront Apron (Flash Deal)'], discountPct: 40 },
+          status: 'ok',
+        },
+      ],
+      timestamp: Date.now() - 75000,
     },
   ]);
 
@@ -245,9 +367,41 @@ export default function App() {
 
   useEffect(() => {
     const handleQuota = () => setQuotaExceeded(true);
+    const handleAuthErr = () => setMapsAuthError(true);
     window.addEventListener('gmp-quota-exceeded', handleQuota);
-    return () => window.removeEventListener('gmp-quota-exceeded', handleQuota);
+    window.addEventListener('gmp-auth-error', handleAuthErr);
+    return () => {
+      window.removeEventListener('gmp-quota-exceeded', handleQuota);
+      window.removeEventListener('gmp-auth-error', handleAuthErr);
+    };
   }, []);
+
+  // Load runtime public Google Maps API key from Express if not baked into static build
+  useEffect(() => {
+    if (mapsApiKey) {
+      setMapsConfigLoading(false);
+      return;
+    }
+    let cancelled = false;
+    fetch('/api/config')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { mapsApiKey?: string } | null) => {
+        if (cancelled) return;
+        const resolved = sanitizeMapsApiKey(data?.mapsApiKey);
+        if (resolved) {
+          setMapsApiKey(resolved);
+        }
+      })
+      .catch(() => {
+        // Fallback spatial view stays interactive if /api/config is unreachable
+      })
+      .finally(() => {
+        if (!cancelled) setMapsConfigLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mapsApiKey]);
 
   const updateLotBayStatus = useCallback(
     (
@@ -1575,13 +1729,9 @@ export default function App() {
     ? estimateDoorstepMins(driverOrigin, selectedLot, destination.location)
     : null;
 
-  return (
-    <APIProvider
-      apiKey={MAPS_API_KEY}
-      region="IN"
-      language="en"
-      libraries={['places', 'routes', 'marker']}
-    >
+  const mapsEnabled = Boolean(mapsApiKey) && !mapsAuthError;
+
+  const appShell = (
       <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#FB923C] via-[#F97316] to-[#EA580C] text-[#0D0D0D]">
         {/* Mandatory Google Maps Platform Demo Key Quota Banner */}
         {quotaExceeded && (
@@ -1725,6 +1875,7 @@ export default function App() {
               <DestinationSearchBar
                 destination={destination}
                 searchRadiusMeters={searchRadiusMeters}
+                mapsEnabled={mapsEnabled}
                 onSelectDestination={handleSelectDestination}
                 onChangeRadius={setSearchRadiusMeters}
                 onRequestUserLocation={handleRequestUserLocation}
@@ -2299,6 +2450,9 @@ export default function App() {
                     liveLockedLotIds={liveLockedLotIds}
                     searchRadiusMeters={searchRadiusMeters}
                     searchTrigger={searchTrigger}
+                    mapsEnabled={mapsEnabled}
+                    mapsLoading={mapsConfigLoading}
+                    mapsAuthError={mapsAuthError}
                     onSelectLot={setSelectedLotId}
                     onClaimSpotRelay={(relayId) => void handleClaimSpotRelay(relayId)}
                     onDiscoveredPlaces={handleDiscoveredPlaces}
@@ -2386,6 +2540,7 @@ export default function App() {
               onAckBlockedCarAlert={handleAckBlockedCarAlert}
               onReserveConvoyPass={handleReserveConvoyPass}
               onSyncVisionToLot={handleSyncVisionToLot}
+              demoVisionAnalysis={demoVisionAnalysis}
             />
           )}
 
@@ -2543,6 +2698,20 @@ export default function App() {
           />
         )}
       </div>
+  );
+
+  if (!mapsEnabled) {
+    return appShell;
+  }
+
+  return (
+    <APIProvider
+      apiKey={mapsApiKey}
+      region="IN"
+      language="en"
+      libraries={['places', 'routes', 'marker']}
+    >
+      {appShell}
     </APIProvider>
   );
 }

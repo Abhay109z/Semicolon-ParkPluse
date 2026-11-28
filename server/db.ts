@@ -331,23 +331,556 @@ export function maskPlate(plate: string): string {
   return `${start}••${end}`;
 }
 
+function buildSeedCustomLots(now: number): StoredP2PLot[] {
+  return [
+    {
+      id: 'micro-clinic-bhilai',
+      placeId: 'micro-clinic-bhilai',
+      name: 'Civic Centre Clinic Forecourt & 15A EV',
+      address: 'Civic Centre Main Market, Bhilai, Chhattisgarh',
+      location: { lat: 21.1944, lng: 81.3516 },
+      entryGateLocation: { lat: 21.1941, lng: 81.3512 },
+      pedestrianExitLocation: { lat: 21.1947, lng: 81.352 },
+      entryGateLabel: 'Main Market Gate Apron',
+      pedestrianExitLabel: 'Pharmacy Walk Exit',
+      geo: { type: 'Point', coordinates: [81.3516, 21.1944] },
+      entryGateGeo: { type: 'Point', coordinates: [81.3512, 21.1941] },
+      pedestrianExitGeo: { type: 'Point', coordinates: [81.352, 21.1947] },
+      category: 'p2p_driveway',
+      hostName: 'Dr. Ananya Sharma',
+      accessType: 'qr_gate',
+      baseHourlyRate: 30,
+      cameraFeedId: 'cam_driveway',
+      isOnline: true,
+      evChargers: [
+        {
+          plugType: '15A Domestic',
+          powerKw: 3.3,
+          bundledRateInr: 45,
+          totalCount: 2,
+          availableCount: 1,
+          isMicroHost: true,
+        },
+      ],
+      bays: [
+        {
+          id: 'micro-clinic-bhilai-b1',
+          code: 'MS-01',
+          lotId: 'micro-clinic-bhilai',
+          status: 'available',
+          footprint: 'Compact',
+          spaceNote: 'Outdoor 15A micro-host socket',
+          isEv: true,
+          chargerKw: 3.3,
+          chargerPlug: '15A Domestic',
+        },
+        {
+          id: 'micro-clinic-bhilai-b2',
+          code: 'MS-02',
+          lotId: 'micro-clinic-bhilai',
+          status: 'occupied',
+          footprint: 'Compact',
+          spaceNote: 'Outdoor 15A micro-host socket',
+          isEv: true,
+          chargerKw: 3.3,
+          chargerPlug: '15A Domestic',
+          vehiclePlate: 'CG-07-BC-2190',
+        },
+        {
+          id: 'micro-clinic-bhilai-b3',
+          code: 'NK-03',
+          lotId: 'micro-clinic-bhilai',
+          status: 'available',
+          footprint: 'Leftover-Nook',
+          spaceNote: 'Corner clinic apron nook',
+          isEv: false,
+          chargerKw: 0,
+          chargerPlug: null,
+        },
+        {
+          id: 'micro-clinic-bhilai-b4',
+          code: '2W-04',
+          lotId: 'micro-clinic-bhilai',
+          status: 'leaving_soon',
+          footprint: '2W',
+          spaceNote: '2-Wheeler shaded pillar gap',
+          isEv: false,
+          chargerKw: 0,
+          chargerPlug: null,
+          leavingInMins: 4,
+          vehiclePlate: 'CG-07-TW-8821',
+        },
+      ],
+      predictedOccupancy: [50, 58, 64, 48],
+      isCustomP2P: true,
+      createdAt: now - 3 * 60 * 60 * 1000,
+    },
+    {
+      id: 'micro-ev-plaza',
+      placeId: 'micro-ev-plaza',
+      name: 'Sector-6 Fast-Charge EV Plaza',
+      address: 'Sector 6 Central Avenue, Bhilai, Chhattisgarh',
+      location: { lat: 21.1912, lng: 81.3478 },
+      entryGateLocation: { lat: 21.1909, lng: 81.3474 },
+      pedestrianExitLocation: { lat: 21.1916, lng: 81.3483 },
+      entryGateLabel: 'Central Ave Entry Lane',
+      pedestrianExitLabel: 'Plaza Food Court Gate',
+      geo: { type: 'Point', coordinates: [81.3478, 21.1912] },
+      entryGateGeo: { type: 'Point', coordinates: [81.3474, 21.1909] },
+      pedestrianExitGeo: { type: 'Point', coordinates: [81.3483, 21.1916] },
+      category: 'ev_hub',
+      hostName: 'GreenVolt Mobility',
+      accessType: 'anpr_auto',
+      baseHourlyRate: 45,
+      cameraFeedId: 'cam_ev_hub',
+      isOnline: true,
+      evChargers: [
+        {
+          plugType: 'CCS2 DC Fast',
+          powerKw: 60,
+          bundledRateInr: 95,
+          totalCount: 2,
+          availableCount: 1,
+        },
+        {
+          plugType: 'Type 2 AC',
+          powerKw: 11,
+          bundledRateInr: 80,
+          totalCount: 2,
+          availableCount: 1,
+        },
+      ],
+      bays: [
+        {
+          id: 'micro-ev-plaza-b1',
+          code: 'EV-01',
+          lotId: 'micro-ev-plaza',
+          status: 'available',
+          footprint: 'SUV',
+          spaceNote: '60kW CCS2 DC Fast bay',
+          isEv: true,
+          chargerKw: 60,
+          chargerPlug: 'CCS2 DC Fast',
+        },
+        {
+          id: 'micro-ev-plaza-b2',
+          code: 'EV-02',
+          lotId: 'micro-ev-plaza',
+          status: 'available',
+          footprint: 'Compact',
+          spaceNote: '11kW Type 2 AC bay',
+          isEv: true,
+          chargerKw: 11,
+          chargerPlug: 'Type 2 AC',
+        },
+        {
+          id: 'micro-ev-plaza-b3',
+          code: 'EV-03',
+          lotId: 'micro-ev-plaza',
+          status: 'occupied',
+          footprint: 'Compact',
+          spaceNote: '60kW CCS2 DC Fast bay',
+          isEv: true,
+          chargerKw: 60,
+          chargerPlug: 'CCS2 DC Fast',
+          vehiclePlate: 'CG-07-EV-4102',
+        },
+        {
+          id: 'micro-ev-plaza-b4',
+          code: 'EV-04',
+          lotId: 'micro-ev-plaza',
+          status: 'occupied',
+          footprint: 'SUV',
+          spaceNote: '11kW Type 2 AC bay',
+          isEv: true,
+          chargerKw: 11,
+          chargerPlug: 'Type 2 AC',
+          vehiclePlate: 'MH-12-EV-9041',
+        },
+        {
+          id: 'micro-ev-plaza-b5',
+          code: 'NK-05',
+          lotId: 'micro-ev-plaza',
+          status: 'available',
+          footprint: 'Leftover-Nook',
+          spaceNote: 'Side exit corner nook',
+          isEv: false,
+          chargerKw: 0,
+          chargerPlug: null,
+        },
+      ],
+      predictedOccupancy: [40, 62, 74, 58],
+      isCustomP2P: true,
+      createdAt: now - 5 * 60 * 60 * 1000,
+    },
+    {
+      id: 'micro-market-apron',
+      placeId: 'micro-market-apron',
+      name: 'Nehru Nagar Shopfront Apron (Flash Deal)',
+      address: 'Nehru Nagar East Main Road, Bhilai, Chhattisgarh',
+      location: { lat: 21.1972, lng: 81.3455 },
+      entryGateLocation: { lat: 21.1969, lng: 81.3451 },
+      pedestrianExitLocation: { lat: 21.1975, lng: 81.3459 },
+      entryGateLabel: 'East Service Road Entry',
+      pedestrianExitLabel: 'Electronics Row Walkway',
+      geo: { type: 'Point', coordinates: [81.3455, 21.1972] },
+      entryGateGeo: { type: 'Point', coordinates: [81.3451, 21.1969] },
+      pedestrianExitGeo: { type: 'Point', coordinates: [81.3459, 21.1975] },
+      category: 'p2p_driveway',
+      hostName: 'Rohan Verma Electronics',
+      accessType: 'otp_keypad',
+      baseHourlyRate: 25,
+      cameraFeedId: 'cam_garage',
+      isOnline: true,
+      evChargers: [],
+      bays: [
+        {
+          id: 'micro-market-apron-b1',
+          code: 'AP-01',
+          lotId: 'micro-market-apron',
+          status: 'available',
+          footprint: 'Compact',
+          spaceNote: 'Zero-hardware browser QR bay',
+          isEv: false,
+          chargerKw: 0,
+          chargerPlug: null,
+        },
+        {
+          id: 'micro-market-apron-b2',
+          code: 'AP-02',
+          lotId: 'micro-market-apron',
+          status: 'available',
+          footprint: 'Compact',
+          spaceNote: 'Zero-hardware browser QR bay',
+          isEv: false,
+          chargerKw: 0,
+          chargerPlug: null,
+        },
+        {
+          id: 'micro-market-apron-b3',
+          code: 'NK-03',
+          lotId: 'micro-market-apron',
+          status: 'available',
+          footprint: 'Leftover-Nook',
+          spaceNote: 'After-hours shopfront nook',
+          isEv: false,
+          chargerKw: 0,
+          chargerPlug: null,
+        },
+        {
+          id: 'micro-market-apron-b4',
+          code: '2W-04',
+          lotId: 'micro-market-apron',
+          status: 'occupied',
+          footprint: '2W',
+          spaceNote: '2-Wheeler side lane',
+          isEv: false,
+          chargerKw: 0,
+          chargerPlug: null,
+          vehiclePlate: 'CG-07-KL-5512',
+        },
+      ],
+      predictedOccupancy: [25, 32, 40, 28],
+      isCustomP2P: true,
+      createdAt: now - 2 * 60 * 60 * 1000,
+    },
+  ];
+}
+
+function buildSeedBookings(now: number): StoredBooking[] {
+  return [
+    {
+      id: 'PKP-LIVE-8841',
+      bookingId: 'PKP-LIVE-8841',
+      lotId: 'micro-ev-plaza',
+      lotName: 'Sector-6 Fast-Charge EV Plaza',
+      lotAddress: 'Sector 6 Central Avenue, Bhilai, Chhattisgarh',
+      bayId: 'micro-ev-plaza-b3',
+      bayCode: 'EV-03',
+      vehicleFootprint: 'Compact',
+      vehiclePlate: 'CG-07-EV-4102',
+      sessionAlias: 'GUEST-4102',
+      hourlyRate: 90,
+      bookedHours: 2,
+      isEvSession: true,
+      chargerKw: 60,
+      chargerPlug: 'CCS2 DC Fast',
+      state: 'occupied',
+      qrCodeToken: 'PKP-EVPLZ-EV03-8841A9',
+      otpCode: '482916',
+      createdAt: now - 35 * 60 * 1000,
+      holdExpiresAt: now - 21 * 60 * 1000,
+      trafficBufferMins: 4,
+      checkedInAt: now - 28 * 60 * 1000,
+      expectedExitAt: now + 92 * 60 * 1000,
+      graceMinutes: 10,
+      overstayMinutes: 0,
+      overstayFee: 0,
+      baseTotal: 180,
+      totalDue: 180,
+      leavingSoonSignaled: false,
+      karmaEarned: 0,
+      onTimeBonusEarned: 0,
+    },
+    {
+      id: 'PKP-HIST-7721',
+      bookingId: 'PKP-HIST-7721',
+      lotId: 'micro-clinic-bhilai',
+      lotName: 'Civic Centre Clinic Forecourt & 15A EV',
+      lotAddress: 'Civic Centre Main Market, Bhilai, Chhattisgarh',
+      bayId: 'micro-clinic-bhilai-b1',
+      bayCode: 'MS-01',
+      vehicleFootprint: 'Compact',
+      vehiclePlate: 'CG-07-EV-4102',
+      sessionAlias: 'GUEST-4102',
+      hourlyRate: 45,
+      bookedHours: 2,
+      isEvSession: true,
+      chargerKw: 3.3,
+      chargerPlug: '15A Domestic',
+      state: 'completed',
+      qrCodeToken: 'PKP-CLNC-MS01-7721B2',
+      otpCode: '319044',
+      createdAt: now - 6 * 60 * 60 * 1000,
+      holdExpiresAt: now - 5.75 * 60 * 60 * 1000,
+      trafficBufferMins: 4,
+      checkedInAt: now - 5.9 * 60 * 60 * 1000,
+      expectedExitAt: now - 3.9 * 60 * 60 * 1000,
+      graceMinutes: 10,
+      overstayMinutes: 0,
+      overstayFee: 0,
+      baseTotal: 90,
+      totalDue: 90,
+      leavingSoonSignaled: true,
+      karmaEarned: 15,
+      onTimeBonusEarned: 20,
+      exitMethod: 'qr_scan',
+    },
+    {
+      id: 'PKP-HIST-7614',
+      bookingId: 'PKP-HIST-7614',
+      lotId: 'micro-market-apron',
+      lotName: 'Nehru Nagar Shopfront Apron (Flash Deal)',
+      lotAddress: 'Nehru Nagar East Main Road, Bhilai, Chhattisgarh',
+      bayId: 'micro-market-apron-b3',
+      bayCode: 'NK-03',
+      vehicleFootprint: 'Leftover-Nook',
+      vehiclePlate: 'KA-01-MJ-7740',
+      sessionAlias: 'ANON-7740',
+      hourlyRate: 20,
+      bookedHours: 3,
+      isEvSession: false,
+      chargerKw: 0,
+      chargerPlug: null,
+      state: 'completed',
+      qrCodeToken: 'PKP-MRKT-NK03-7614C8',
+      otpCode: '758210',
+      createdAt: now - 11 * 60 * 60 * 1000,
+      holdExpiresAt: now - 10.75 * 60 * 60 * 1000,
+      trafficBufferMins: 3,
+      checkedInAt: now - 10.9 * 60 * 60 * 1000,
+      expectedExitAt: now - 7.9 * 60 * 60 * 1000,
+      graceMinutes: 10,
+      overstayMinutes: 0,
+      overstayFee: 0,
+      baseTotal: 60,
+      totalDue: 60,
+      leavingSoonSignaled: true,
+      karmaEarned: 15,
+      onTimeBonusEarned: 15,
+      exitMethod: 'gps_geofence',
+    },
+    {
+      id: 'PKP-HIST-7490',
+      bookingId: 'PKP-HIST-7490',
+      lotId: 'micro-ev-plaza',
+      lotName: 'Sector-6 Fast-Charge EV Plaza',
+      lotAddress: 'Sector 6 Central Avenue, Bhilai, Chhattisgarh',
+      bayId: 'micro-ev-plaza-b4',
+      bayCode: 'EV-04',
+      vehicleFootprint: 'SUV',
+      vehiclePlate: 'MH-12-EV-9041',
+      sessionAlias: 'ANON-9041',
+      hourlyRate: 80,
+      bookedHours: 2,
+      isEvSession: true,
+      chargerKw: 11,
+      chargerPlug: 'Type 2 AC',
+      state: 'completed',
+      qrCodeToken: 'PKP-EVPLZ-EV04-7490D5',
+      otpCode: '604921',
+      createdAt: now - 18 * 60 * 60 * 1000,
+      holdExpiresAt: now - 17.75 * 60 * 60 * 1000,
+      trafficBufferMins: 5,
+      checkedInAt: now - 17.9 * 60 * 60 * 1000,
+      expectedExitAt: now - 15.9 * 60 * 60 * 1000,
+      graceMinutes: 10,
+      overstayMinutes: 24,
+      overstayFee: 45,
+      baseTotal: 160,
+      totalDue: 205,
+      leavingSoonSignaled: false,
+      karmaEarned: 0,
+      onTimeBonusEarned: 0,
+      exitMethod: 'qr_scan',
+    },
+  ];
+}
+
+function buildSeedSpotRelays(now: number): StoredSpotRelay[] {
+  return [
+    {
+      id: 'RLY-CIV04',
+      lotId: 'micro-clinic-bhilai',
+      lotName: 'Civic Centre Main Market Curb',
+      bayCode: 'CURB-04',
+      location: { lat: 21.1948, lng: 81.3519 },
+      geo: { type: 'Point', coordinates: [81.3519, 21.1948] },
+      departingAlias: 'ANON-4418',
+      vehicleFootprint: 'Compact',
+      rewardCreditsInr: 30,
+      leavingAt: now + 5 * 60 * 1000,
+      status: 'open',
+      createdAt: now - 60 * 1000,
+    },
+    {
+      id: 'RLY-HSP11',
+      lotId: 'micro-ev-plaza',
+      lotName: 'Sector-9 Hospital Gate 2 Apron',
+      bayCode: 'CURB-11',
+      location: { lat: 21.1904, lng: 81.3489 },
+      geo: { type: 'Point', coordinates: [81.3489, 21.1904] },
+      departingAlias: 'ANON-9027',
+      vehicleFootprint: 'SUV',
+      rewardCreditsInr: 30,
+      leavingAt: now + 4 * 60 * 1000,
+      status: 'claimed',
+      claimedByAlias: 'GUEST-4102',
+      createdAt: now - 2 * 60 * 1000,
+    },
+    {
+      id: 'RLY-MAL07',
+      lotId: 'micro-market-apron',
+      lotName: 'Nehru Nagar Market Exit Lane',
+      bayCode: 'CURB-07',
+      location: { lat: 21.1968, lng: 81.3461 },
+      geo: { type: 'Point', coordinates: [81.3461, 21.1968] },
+      departingAlias: 'ANON-5183',
+      vehicleFootprint: 'Leftover-Nook',
+      rewardCreditsInr: 30,
+      leavingAt: now + 6 * 60 * 1000,
+      status: 'open',
+      createdAt: now - 30 * 1000,
+    },
+  ];
+}
+
+function buildSeedBlockedAlerts(now: number): StoredBlockedAlert[] {
+  return [
+    {
+      id: 'BLK-8102A',
+      plateHash: hashPlate('CG-07-EV-4102'),
+      maskedPlate: maskPlate('CG-07-EV-4102'),
+      ownerSessionAlias: 'ANON-4821',
+      reporterAlias: 'GUEST-7720',
+      locationNote: 'Civic Centre Market Row · Double-parked near Gate 2',
+      bridgeChannel: 'Socket.io Siren + Masked WhatsApp/Call Bridge',
+      status: 'alerting',
+      createdAt: now - 90 * 1000,
+    },
+    {
+      id: 'BLK-8101B',
+      plateHash: hashPlate('MH-12-AB-8839'),
+      maskedPlate: maskPlate('MH-12-AB-8839'),
+      ownerSessionAlias: 'ANON-7194',
+      reporterAlias: 'ANON-2910',
+      locationNote: 'Sector-9 Hospital OPD Exit Lane · Blocking ambulance bay',
+      bridgeChannel: 'Socket.io Siren + Masked WhatsApp/Call Bridge',
+      status: 'alerting',
+      createdAt: now - 4 * 60 * 1000,
+    },
+    {
+      id: 'BLK-8099C',
+      plateHash: hashPlate('KA-01-MJ-2045'),
+      maskedPlate: maskPlate('KA-01-MJ-2045'),
+      ownerSessionAlias: 'ANON-3302',
+      reporterAlias: 'GUEST-1190',
+      locationNote: 'Nehru Nagar Pharmacy Front Row',
+      bridgeChannel: 'Socket.io Siren + Masked WhatsApp/Call Bridge',
+      status: 'acknowledged',
+      etaMoveMins: 2,
+      createdAt: now - 16 * 60 * 1000,
+    },
+  ];
+}
+
+function buildSeedConvoyPasses(now: number): StoredConvoyPass[] {
+  return [
+    {
+      id: 'CNV-9401A',
+      eventId: 'convoy-hospital-bhilai',
+      venueName: 'Sector-9 Hospital & OPD Block',
+      attendeeName: 'Aarav Deshmukh',
+      vehiclePlate: 'CG-07-EV-4102',
+      waveLabel: 'Wave A · OPD Morning',
+      arrivalWindow: '09:30 – 09:45 AM',
+      assignedLotName: 'Civic Centre Clinic Forecourt & 15A EV',
+      qrToken: 'CNV-HOSP-W1-9401A',
+      otpCode: '514820',
+      amountInr: 40,
+      createdAt: now - 45 * 60 * 1000,
+    },
+    {
+      id: 'CNV-9388B',
+      eventId: 'convoy-banquet-raipur',
+      venueName: 'Grand Celebration Marriage Lawn',
+      attendeeName: 'Priya Nair',
+      vehiclePlate: 'CG-04-HN-6120',
+      waveLabel: 'Wave B · Reception Main',
+      arrivalWindow: '07:30 – 07:45 PM',
+      assignedLotName: 'Sector-6 Fast-Charge EV Plaza',
+      qrToken: 'CNV-LAWN-W2-9388B',
+      otpCode: '829315',
+      amountInr: 60,
+      createdAt: now - 2 * 60 * 60 * 1000,
+    },
+  ];
+}
+
+const seedNow = Date.now();
+const initialCustomLots = buildSeedCustomLots(seedNow);
+const initialBookings = buildSeedBookings(seedNow);
+const initialRelays = buildSeedSpotRelays(seedNow);
+const initialBlockedAlerts = buildSeedBlockedAlerts(seedNow);
+const initialConvoyPasses = buildSeedConvoyPasses(seedNow);
+
 let mongoClient: MongoClient | null = null;
 let mongoDb: Db | null = null;
 let mongoMode: 'mongodb' | 'memory' = 'memory';
 
-// Clean in-memory fallback when MONGODB_URI is not configured in Secrets yet
+// Clean in-memory store pre-seeded with realistic live sample data for every feature section
 const memUsers = new Map<string, StoredUser>(); // keyed by lowercase email
 const memSessions = new Map<string, StoredSession>(); // keyed by bearer token
-const memPlateDirectory = new Map<string, string>(); // plateHash -> sessionAlias
-const memBookings = new Map<string, StoredBooking>();
+const memPlateDirectory = new Map<string, string>([
+  [hashPlate('CG-07-EV-4102'), 'ANON-4821'],
+  [hashPlate('MH-12-AB-8839'), 'ANON-7194'],
+  [hashPlate('KA-01-MJ-2045'), 'ANON-3302'],
+]); // plateHash -> sessionAlias
+const memBookings = new Map<string, StoredBooking>(
+  initialBookings.map((b) => [b.id, b])
+);
 const memLocks = new Map<string, StoredBayLock>();
-const memP2PLots = new Map<string, StoredP2PLot>();
-const memRelays = new Map<string, StoredSpotRelay>();
-const memBlockedAlerts: StoredBlockedAlert[] = [];
+const memP2PLots = new Map<string, StoredP2PLot>(
+  initialCustomLots.map((l) => [l.id, l])
+);
+const memRelays = new Map<string, StoredSpotRelay>(
+  initialRelays.map((r) => [r.id, r])
+);
+const memBlockedAlerts: StoredBlockedAlert[] = [...initialBlockedAlerts];
 const memConvoyEvents = new Map<string, StoredConvoyEvent>(
   buildSeedConvoyEvents().map((e) => [e.id, e])
 );
-const memConvoyPasses: StoredConvoyPass[] = [];
+const memConvoyPasses: StoredConvoyPass[] = [...initialConvoyPasses];
 let memPolicy: StoredPricingPolicy = { ...DEFAULT_POLICY_INR };
 let memWallet: StoredDriverWallet = {
   driverId: 'default-driver',
@@ -410,7 +943,7 @@ export async function initDatabase(): Promise<'mongodb' | 'memory'> {
     await mongoDb.collection<StoredDriverWallet>('driver_wallets').createIndex({ driverId: 1 }, { unique: true });
     await mongoDb.collection<HistoricalCurveDoc>('historical_occupancy_curves').createIndex({ key: 1 }, { unique: true });
 
-    // Seed wallet, penalty pool, curves, convoy events if empty
+    // Seed wallet, penalty pool, curves, convoy events, and starter live demo records if empty
     await mongoDb.collection<StoredDriverWallet>('driver_wallets').updateOne(
       { driverId: 'default-driver' },
       {
@@ -441,6 +974,22 @@ export async function initDatabase(): Promise<'mongodb' | 'memory'> {
     }
     if ((await mongoDb.collection<StoredConvoyEvent>('convoy_events').countDocuments()) === 0) {
       await mongoDb.collection<StoredConvoyEvent>('convoy_events').insertMany(buildSeedConvoyEvents());
+    }
+    const nowTs = Date.now();
+    if ((await mongoDb.collection<StoredP2PLot>('custom_lots').countDocuments()) === 0) {
+      await mongoDb.collection<StoredP2PLot>('custom_lots').insertMany(buildSeedCustomLots(nowTs));
+    }
+    if ((await mongoDb.collection<StoredBooking>('bookings').countDocuments()) === 0) {
+      await mongoDb.collection<StoredBooking>('bookings').insertMany(buildSeedBookings(nowTs));
+    }
+    if ((await mongoDb.collection<StoredSpotRelay>('spot_relays').countDocuments()) === 0) {
+      await mongoDb.collection<StoredSpotRelay>('spot_relays').insertMany(buildSeedSpotRelays(nowTs));
+    }
+    if ((await mongoDb.collection<StoredBlockedAlert>('blocked_car_alerts').countDocuments()) === 0) {
+      await mongoDb.collection<StoredBlockedAlert>('blocked_car_alerts').insertMany(buildSeedBlockedAlerts(nowTs));
+    }
+    if ((await mongoDb.collection<StoredConvoyPass>('convoy_passes').countDocuments()) === 0) {
+      await mongoDb.collection<StoredConvoyPass>('convoy_passes').insertMany(buildSeedConvoyPasses(nowTs));
     }
 
     mongoMode = 'mongodb';

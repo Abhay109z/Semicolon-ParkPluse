@@ -87,6 +87,17 @@ const ParkingSearchController: React.FC<ParkingSearchControllerProps> = ({
             window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
             throw nearbyErr;
           }
+          if (
+            msg.includes('403') ||
+            msg.includes('PERMISSION_DENIED') ||
+            msg.includes('REQUEST_DENIED') ||
+            msg.includes('API_KEY') ||
+            msg.includes('Referer') ||
+            msg.includes('ApiProjectMapError')
+          ) {
+            window.dispatchEvent(new CustomEvent('gmp-auth-error'));
+            throw nearbyErr;
+          }
         }
 
         if (Object.keys(uniqueById).length < 4) {
@@ -119,9 +130,20 @@ const ParkingSearchController: React.FC<ParkingSearchControllerProps> = ({
         if (msg.includes('RESOURCE_EXHAUSTED') || msg.includes('OVER_QUERY_LIMIT') || msg.includes('429')) {
           window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
         }
-        onError(
-          'Unable to load nearby parking locations from Google Places. Please check your connection or try another area.'
-        );
+        const isAuth =
+          msg.includes('403') ||
+          msg.includes('PERMISSION_DENIED') ||
+          msg.includes('REQUEST_DENIED') ||
+          msg.includes('API_KEY') ||
+          msg.includes('ApiProjectMapError');
+        if (isAuth) {
+          window.dispatchEvent(new CustomEvent('gmp-auth-error'));
+          onError(null);
+        } else {
+          onError(
+            'Unable to load nearby parking locations from Google Places. Showing live ParkPluse micro-shopfront lots.'
+          );
+        }
         onLoadingChange(false);
       }
     };
@@ -327,6 +349,9 @@ interface ParkingMapViewProps {
   liveLockedLotIds: Set<string>;
   searchRadiusMeters: number;
   searchTrigger: number;
+  mapsEnabled: boolean;
+  mapsLoading: boolean;
+  mapsAuthError: boolean;
   onSelectLot: (lotId: string) => void;
   onClaimSpotRelay: (relayId: string) => void;
   onDiscoveredPlaces: (places: DiscoveredGooglePlace[]) => void;
@@ -344,6 +369,9 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   liveLockedLotIds,
   searchRadiusMeters,
   searchTrigger,
+  mapsEnabled,
+  mapsLoading,
+  mapsAuthError,
   onSelectLot,
   onClaimSpotRelay,
   onDiscoveredPlaces,
@@ -352,6 +380,142 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   onRouteMetrics,
 }) => {
   const selectedLot = lots.find((l) => l.id === selectedLotId) ?? null;
+
+  if (mapsLoading) {
+    return (
+      <div className="relative w-full h-full min-h-[560px] rounded-2xl overflow-hidden border border-black/10 bg-white shadow-md shadow-black/10 flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-8 h-8 rounded-full border-2 border-[#F97316] border-t-transparent animate-spin mb-3" />
+        <p className="text-sm font-bold text-[#0D0D0D]">Connecting to Google Maps India...</p>
+        <p className="text-xs text-neutral-500 mt-1">Loading live spatial discovery & dual-coordinate routing</p>
+      </div>
+    );
+  }
+
+  if (!mapsEnabled || mapsAuthError) {
+    const allCoords: LatLngLiteral[] = [
+      destination.location,
+      driverOrigin,
+      ...lots.map((l) => l.location),
+      ...spotRelays.filter((r) => r.status !== 'completed').map((r) => r.location),
+    ];
+    const lats = allCoords.map((c) => c.lat);
+    const lngs = allCoords.map((c) => c.lng);
+    const minLat = Math.min(...lats) - 0.004;
+    const maxLat = Math.max(...lats) + 0.004;
+    const minLng = Math.min(...lngs) - 0.004;
+    const maxLng = Math.max(...lngs) + 0.004;
+    const toPercent = (pt: LatLngLiteral) => ({
+      left: `${Math.max(8, Math.min(92, ((pt.lng - minLng) / Math.max(0.0001, maxLng - minLng)) * 100))}%`,
+      top: `${Math.max(12, Math.min(84, (1 - (pt.lat - minLat) / Math.max(0.0001, maxLat - minLat)) * 100))}%`,
+    });
+
+    const destPos = toPercent(destination.location);
+    const driverPos = toPercent(driverOrigin);
+
+    return (
+      <div className="relative w-full h-full min-h-[560px] rounded-2xl overflow-hidden border border-black/10 bg-[#171717] text-white shadow-md shadow-black/10 flex flex-col">
+        <div className="px-4 py-3 bg-[#0D0D0D] border-b border-neutral-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <span className="font-bold text-[#F97316]">Interactive ParkPluse Spatial Grid</span>
+            <span className="text-neutral-400 ml-2">
+              {destination.name} · {lots.length} live bays & {spotRelays.filter((r) => r.status !== 'completed').length} relays
+            </span>
+          </div>
+          <span className="text-[11px] text-amber-300">
+            Configure a valid Google Maps key in Settings &gt; Secrets for live map tiles
+          </span>
+        </div>
+
+        <div className="relative flex-1 overflow-hidden bg-[radial-gradient(rgba(255,255,255,0.12)_1px,transparent_1px)] bg-[size:28px_28px]">
+          {/* Driver Origin */}
+          <div
+            style={{ left: driverPos.left, top: driverPos.top }}
+            className="absolute -translate-x-1/2 -translate-y-1/2 z-10 px-2.5 py-1 rounded-md bg-[#0D0D0D] text-white text-[11px] font-semibold border border-white/40 shadow-md"
+          >
+            You
+          </div>
+
+          {/* Destination Pin */}
+          <div
+            style={{ left: destPos.left, top: destPos.top }}
+            className="absolute -translate-x-1/2 -translate-y-1/2 z-20 px-2.5 py-1 rounded-md bg-[#0D0D0D] text-white text-[11px] font-bold border-2 border-[#F97316] shadow-lg whitespace-nowrap"
+          >
+            {destination.name}
+          </div>
+
+          {/* Spot Relays */}
+          {spotRelays
+            .filter((r) => r.status !== 'completed')
+            .map((relay) => {
+              const pos = toPercent(relay.location);
+              const minsLeft = Math.max(1, Math.ceil((relay.leavingAt - Date.now()) / 60000));
+              return (
+                <button
+                  key={relay.id}
+                  type="button"
+                  onClick={() => onClaimSpotRelay(relay.id)}
+                  style={{ left: pos.left, top: pos.top }}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 z-30 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] text-white border-2 border-[#F97316] text-[11px] font-bold shadow-lg cursor-pointer whitespace-nowrap"
+                >
+                  <Clock className="w-3 h-3 text-[#F97316]" />
+                  <span>
+                    Relay {minsLeft}m · {relay.status === 'claimed' ? 'Claimed' : 'Claim'}
+                  </span>
+                </button>
+              );
+            })}
+
+          {/* Live Parking Lot Pins */}
+          {lots.map((lot) => {
+            const pos = toPercent(lot.location);
+            const stats = getOccupancyStats(lot);
+            const forecast = lot.arrivalForecast ?? computeFallbackArrivalForecast(lot);
+            const isSelected = lot.id === selectedLotId;
+            const isLiveAmberLocked = liveLockedLotIds.has(lot.id);
+            const openTotal = stats.available + stats.leavingSoon;
+            const isFull = openTotal === 0;
+
+            return (
+              <button
+                key={lot.id}
+                type="button"
+                onClick={() => onSelectLot(lot.id)}
+                style={{ left: pos.left, top: pos.top }}
+                title={`${lot.name} — ${formatInr(lot.dynamicHourlyRate)}/hr · ${forecast.score}% Arrival Confidence`}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold shadow-md transition-transform cursor-pointer whitespace-nowrap tabular-nums ${
+                  isSelected ? 'z-40 scale-105' : 'z-25'
+                } ${
+                  isLiveAmberLocked
+                    ? 'bg-[#F59E0B] text-[#0D0D0D] border-white'
+                    : isSelected
+                      ? 'bg-[#F97316] text-white border-white'
+                      : isFull
+                        ? 'bg-neutral-700 text-neutral-300 border-neutral-500'
+                        : 'bg-white text-[#0D0D0D] border-neutral-300 hover:border-[#F97316]'
+                }`}
+              >
+                {isLiveAmberLocked && <Lock className="w-3 h-3 shrink-0" />}
+                <span className="max-w-[140px] truncate">{lot.name}</span>
+                <span className="font-mono">{formatInr(lot.dynamicHourlyRate)}</span>
+                <span className={isSelected ? 'text-orange-100' : 'text-emerald-700'}>
+                  {isLiveAmberLocked ? 'Locked' : isFull ? 'Full' : `${forecast.score}%`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="px-4 py-2.5 bg-[#0D0D0D] border-t border-neutral-800 text-xs text-neutral-300 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            {selectedLot
+              ? `Selected: ${selectedLot.name} · Entry: ${selectedLot.entryGateLabel} · Ped Exit: ${selectedLot.pedestrianExitLabel}`
+              : 'Tap any pin to inspect Arrival Confidence, EV plugs, and Lock Spot'}
+          </span>
+          <span className="font-mono text-[#F97316]">Dual-Coordinate ETA Active</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative w-full h-full min-h-[560px] rounded-2xl overflow-hidden border border-neutral-200 bg-neutral-100">
