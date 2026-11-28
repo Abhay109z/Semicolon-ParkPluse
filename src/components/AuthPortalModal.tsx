@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Building2, Car, LogOut, ShieldCheck, UserCheck, UserPlus, X } from 'lucide-react';
 import type { AuthSession } from '../types/parking';
+import { apiUrl } from '../utils/env';
 
 interface AuthPortalModalProps {
   session: AuthSession | null;
@@ -32,7 +33,7 @@ export const AuthPortalModal: React.FC<AuthPortalModalProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/auth/guest', {
+      const res = await fetch(apiUrl('/api/auth/guest'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -56,7 +57,7 @@ export const AuthPortalModal: React.FC<AuthPortalModalProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/auth/register', {
+      const res = await fetch(apiUrl('/api/auth/register'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -84,7 +85,7 @@ export const AuthPortalModal: React.FC<AuthPortalModalProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch(apiUrl('/api/auth/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim(), password }),

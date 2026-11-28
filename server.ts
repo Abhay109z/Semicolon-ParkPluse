@@ -61,8 +61,39 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
+const PORT = Number(process.env.PORT) || (IS_PROD || process.env.RENDER ? 5000 : 3000);
+
+function normalizeOrigin(origin: string): string {
+  return origin.trim().replace(/\/+$/, '');
+}
+
+const STATIC_ALLOWED_ORIGINS = new Set<string>([
+  'https://semicolon-parkpluse.vercel.app',
+  'https://semicolon-parkpluse.onrender.com',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+]);
+
+for (const envList of [process.env.FRONTEND_URL, process.env.APP_URL]) {
+  if (!envList || envList === 'MY_APP_URL') continue;
+  for (const item of envList.split(',')) {
+    const clean = normalizeOrigin(item);
+    if (clean) STATIC_ALLOWED_ORIGINS.add(clean);
+  }
+}
+
+function isOriginAllowed(origin: string | undefined): boolean {
+  // Allow same-origin / server-to-server / curl requests without an Origin header
+  if (!origin) return true;
+  const clean = normalizeOrigin(origin);
+  if (STATIC_ALLOWED_ORIGINS.has(clean)) return true;
+  if (/^https:\/\/semicolon-parkpluse(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(clean)) return true;
+  if (/^https:\/\/[a-z0-9-]+\.run\.app$/i.test(clean)) return true;
+  return false;
+}
 
 const PRESET_CAMERA_FEEDS: Record<string, { file: string; label: string; expectedBays: number }> = {
   cam_garage: {
@@ -194,22 +225,38 @@ async function startServer() {
 
   const app = express();
   app.set('trust proxy', 1);
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && isOriginAllowed(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+    }
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (req.method === 'OPTIONS') {
+      res.sendStatus(204);
+      return;
+    }
     next();
   });
   app.use(express.json({ limit: '12mb' }));
 
   const httpServer = http.createServer(app);
-  const allowedOrigin = process.env.APP_URL && process.env.APP_URL !== 'MY_APP_URL'
-    ? process.env.APP_URL
-    : true;
 
   const io = new SocketIOServer(httpServer, {
     cors: {
-      origin: allowedOrigin,
-      methods: ['GET', 'POST', 'PUT', 'PATCH'],
+      origin: (origin, callback) => {
+        if (isOriginAllowed(origin)) {
+          callback(null, true);
+        } else {
+          callback(new Error(`CORS blocked origin: ${origin}`));
+        }
+      },
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      credentials: true,
     },
   });
 
@@ -302,17 +349,25 @@ async function startServer() {
   }, WORKER_INTERVAL_MS);
 
   // --- Health, Runtime Public Config, Embeddable Convoy Widget & Bootstrap ---
+  const buildHealthPayload = () => ({
+    ok: true,
+    status: 'ok',
+    service: 'parkpluse-backend',
+    environment: IS_PROD ? 'production' : 'development',
+    storage: getStorageMode(),
+    realtime: 'socket.io',
+    geminiConfigured: Boolean(getGenAIClient()),
+    mapsConfigured: Boolean(getRuntimeMapsApiKey()),
+    connectedClients: io.engine.clientsCount,
+    timestamp: Date.now(),
+  });
+
+  app.get('/health', (_req, res) => {
+    res.status(200).json(buildHealthPayload());
+  });
+
   app.get('/api/health', (_req, res) => {
-    res.json({
-      ok: true,
-      environment: IS_PROD ? 'production' : 'development',
-      storage: getStorageMode(),
-      realtime: 'socket.io',
-      geminiConfigured: Boolean(getGenAIClient()),
-      mapsConfigured: Boolean(getRuntimeMapsApiKey()),
-      connectedClients: io.engine.clientsCount,
-      timestamp: Date.now(),
-    });
+    res.status(200).json(buildHealthPayload());
   });
 
   app.get('/api/config', (_req, res) => {
@@ -1636,7 +1691,12 @@ Keep the summary concise (1 sentence) describing overall bay availability.`;
     app.use(express.static(distDir, { index: false }));
     app.get(['/', '/{*splat}'], (_req, res) => {
       if (!cachedIndexHtml) {
-        res.status(404).send('Production bundle not built.');
+        res.status(200).json({
+          ok: true,
+          service: 'ParkPluse API & Socket.io Server',
+          health: '/health',
+          frontend: process.env.FRONTEND_URL || 'https://semicolon-parkpluse.vercel.app',
+        });
         return;
       }
       const runtimeConfig = JSON.stringify({

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Camera, CheckCircle2, RefreshCw, ScanLine, Upload } from 'lucide-react';
 import type { ParkingLot, VisionAnalysisResult } from '../types/parking';
 import { PRESET_CAMERA_FEEDS } from '../utils/parkingEnrichment';
+import { apiUrl } from '../utils/env';
 
 interface VisionDetectViewProps {
   lots: ParkingLot[];
@@ -74,7 +75,7 @@ export const VisionDetectView: React.FC<VisionDetectViewProps> = ({
             presetFeedId: activePreset.id,
           };
 
-      const res = await fetch('/api/vision/detect', {
+      const res = await fetch(apiUrl('/api/vision/detect'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

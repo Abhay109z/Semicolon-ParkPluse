@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { getSocketUrl } from '../utils/env';
 import type {
   BlockedCarAlert,
   DeadHourWorkerStatus,
@@ -90,8 +91,12 @@ export function useParkingSocket(handlers: UseParkingSocketHandlers) {
   handlersRef.current = handlers;
 
   useEffect(() => {
-    const socket: Socket = io(window.location.origin, {
+    const socketUrl = getSocketUrl();
+    if (!socketUrl) return;
+
+    const socket: Socket = io(socketUrl, {
       transports: ['websocket', 'polling'],
+      withCredentials: true,
       reconnection: true,
       reconnectionAttempts: 10,
       reconnectionDelay: 1500,

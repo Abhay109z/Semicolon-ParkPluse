@@ -18,6 +18,7 @@ import type {
   VisionAnalysisResult,
 } from '../types/parking';
 import { formatInr } from '../utils/parkingEnrichment';
+import { getApiBaseUrl } from '../utils/env';
 import { QrCodeMatrix } from './QrCodeMatrix';
 import { VisionDetectView } from './VisionDetectView';
 
@@ -144,17 +145,18 @@ export const CivicAndB2BView: React.FC<CivicAndB2BViewProps> = ({
     }
   };
 
-  const embedSnippet = `<script src="${window.location.origin}/widget/convoy.js" data-venue="${activeEvent?.id || 'convoy-hospital-bhilai'}" data-theme="orange-black"></script>`;
+  const widgetOrigin = getApiBaseUrl() || window.location.origin;
+  const embedSnippet = `<script src="${widgetOrigin}/widget/convoy.js" data-venue="${activeEvent?.id || 'convoy-hospital-bhilai'}" data-theme="orange-black"></script>`;
 
   return (
     <div className="space-y-6">
       <div className="bg-white border border-black/10 rounded-2xl p-5 shadow-md shadow-black/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#0D0D0D] tracking-tight">
-            Civic Utility, Convoy B2B2C & Vision AI
+            Plate Relay, Event Waves & Camera Feed
           </h1>
           <p className="text-sm text-neutral-600 mt-1">
-            Zero-hardware features that drive daily retention and B2B revenue: Privacy-First Blocked Car Relay, Staggered Convoy Passes, and Camera-First Vision Detect.
+            Ping blocked vehicles without sharing phone numbers, manage timed hospital or stadium arrivals, and inspect overhead camera feeds.
           </p>
         </div>
 

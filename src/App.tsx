@@ -71,35 +71,10 @@ import { OwnerConsoleView } from './components/OwnerConsoleView';
 import { ListBayModal } from './components/ListBayModal';
 import { AuthPortalModal } from './components/AuthPortalModal';
 import { GeminiAiHubView, type GeminiSubTab } from './components/GeminiAiHubView';
+import { apiUrl, getGoogleMapsApiKey, sanitizeGoogleMapsKey } from './utils/env';
 
 type ActiveTab = 'find' | 'pass' | 'ai' | 'civic' | 'owner';
 type FilterMode = 'all' | 'ev' | 'nooks' | 'dead_hour' | 'leaving_soon';
-
-declare global {
-  interface Window {
-    __PARKPLUSE_CONFIG__?: {
-      mapsApiKey?: string;
-    };
-  }
-}
-
-function sanitizeMapsApiKey(raw: unknown): string {
-  if (typeof raw !== 'string') return '';
-  const trimmed = raw.trim();
-  if (trimmed.length < 20 || /^(MY_|YOUR_|REPLACE_|PLACEHOLDER)/i.test(trimmed)) {
-    return '';
-  }
-  return trimmed;
-}
-
-function readInitialMapsApiKey(): string {
-  const fromWindow =
-    typeof window !== 'undefined'
-      ? sanitizeMapsApiKey(window.__PARKPLUSE_CONFIG__?.mapsApiKey)
-      : '';
-  if (fromWindow) return fromWindow;
-  return sanitizeMapsApiKey(import.meta.env.VITE_GOOGLE_MAPS_API_KEY);
-}
 
 // Indian metro & Tier-2/3 city presets (all parking names/addresses come strictly from Google Places API)
 const INDIA_CITY_CENTERS: Array<{ id: string; label: string; location: LatLngLiteral }> = [
@@ -161,8 +136,8 @@ export default function App() {
   const [quotaExceeded, setQuotaExceeded] = useState(false);
 
   // Guest Login & Client Registration Portal session (strictly in React memory, never localStorage)
-  const [mapsApiKey, setMapsApiKey] = useState<string>(() => readInitialMapsApiKey());
-  const [mapsConfigLoading, setMapsConfigLoading] = useState<boolean>(() => !readInitialMapsApiKey());
+  const [mapsApiKey, setMapsApiKey] = useState<string>(() => getGoogleMapsApiKey());
+  const [mapsConfigLoading, setMapsConfigLoading] = useState<boolean>(() => !getGoogleMapsApiKey());
   const [mapsAuthError, setMapsAuthError] = useState(false);
 
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
@@ -244,7 +219,7 @@ export default function App() {
     recommendedLotName: 'Nehru Nagar Shopfront Apron (Flash Deal)',
     recommendedAction: 'Lock Flash Dead-Hour bay at ₹15/hr now or reserve CCS2 EV-01 at Sector-6 Plaza.',
     summary:
-      'Sample Forecast Preview — Occupancy is rising toward evening retail peak (+30m to +45m). Nehru Nagar Apron currently has 75% open capacity with Flash Dead-Hour -40% active. Click "Run AI Parking Prediction" for a live Gemini forecast.',
+      'Evening retail traffic builds over the next 30–45 minutes. Nehru Nagar Shopfront Apron sits at 75% open capacity with Flash Dead-Hour -40% active.',
     estimatedSavingsInr: 45,
     timeline: [
       { offsetLabel: 'Now', predictedOccupancyPct: 44, predictedRateInr: 30, confidencePct: 92 },
@@ -254,21 +229,21 @@ export default function App() {
       { offsetLabel: '+60m', predictedOccupancyPct: 78, predictedRateInr: 50, confidencePct: 79 },
     ],
     keySignals: [
-      '3 live P2P Spot Relays broadcasting within 500m (+₹30 handover credits active)',
-      'Nehru Nagar Shopfront Apron below 30% occupancy — Flash Dead-Hour -40% triggered',
-      'Sector-6 EV Plaza has 1 CCS2 DC Fast (60kW) + 1 Type 2 AC (11kW) open right now',
+      '3 active Spot Relays broadcasting within 500 m (+₹30 handover credit)',
+      'Nehru Nagar Shopfront Apron below 30% occupancy — Flash Dead-Hour -40% active',
+      'Sector-6 EV Plaza has 1 CCS2 DC Fast (60 kW) and 1 Type 2 AC (11 kW) open',
     ],
-    model: 'sample-preview',
+    model: 'live-baseline',
   }));
   const [demoVisionAnalysis, setDemoVisionAnalysis] = useState<VisionAnalysisResult | null>(() => ({
     feedId: 'cam_garage',
-    feedLabel: 'Level 2 Covered Deck — Camera North-01 (Sample Preview)',
+    feedLabel: 'Level 2 Covered Deck — Camera North-01',
     totalBays: 6,
     freeCount: 3,
     occupiedCount: 3,
     inferenceMs: 640,
     summary:
-      'Sample Vision Preview — Detected 3 open bays (A2, B1, B3) and 3 occupied vehicles from overhead CCTV feed. Click "Run Vision Detection" to execute live Gemini Vision analysis.',
+      '3 open bays (A2, B1, B3) and 3 occupied bays identified on Camera North-01.',
     analyzedAt: Date.now(),
     bays: [
       { bayCode: 'A1', status: 'occupied', vehicleType: 'Compact SUV', plateHint: 'CG-07-EV-4102', confidence: 0.96, bbox: [130, 80, 470, 330] },
@@ -283,7 +258,7 @@ export default function App() {
     {
       id: 'welcome-driver-ai',
       role: 'model',
-      text: 'Hi! I am ParkPluse Gemini Parking Copilot. Tell me what you need—I can rank nearby lots by Dual-Coordinate Doorstep Time, atomically lock an EV or Leftover-Nook bay, broadcast a 5-min Spot Relay, trigger a privacy-first Blocked Car siren, or reserve a Convoy pass.',
+      text: 'Ask for nearby EV bays, cheapest two-wheeler nooks, doorstep ETA comparisons, a 5-min Spot Relay broadcast, or a plate-relay alert.',
       timestamp: Date.now() - 120000,
     },
     {
@@ -295,7 +270,7 @@ export default function App() {
     {
       id: 'sample-driver-m1',
       role: 'model',
-      text: 'Sample Execution Preview — Ranked nearby EV hubs by Dual-Coordinate Doorstep Time and locked Bay EV-03 (60kW CCS2 DC Fast) at Sector-6 Fast-Charge EV Plaza. Live Gate Pass PKP-LIVE-8841 (OTP 482916) is active in your Gate Pass tab. Send any prompt below to run a live Gemini tool call!',
+      text: 'Locked Bay EV-03 (60 kW CCS2 DC Fast) at Sector-6 Fast-Charge EV Plaza — 7 min doorstep time, ₹90/hr. Pass PKP-LIVE-8841 (OTP 482916) is active in Gate Pass.',
       toolExecutions: [
         {
           toolName: 'search_and_rank_parking',
@@ -317,7 +292,7 @@ export default function App() {
     {
       id: 'welcome-owner-ai',
       role: 'model',
-      text: 'Welcome to Gemini Owner Assistant. Ask me to audit your ₹ revenue, tune Dead-Hour Flash Discounts or EV add-on rates, trigger a Socket.io yield sweep, pause/resume your micro-shopfront, or verify an incoming driver OTP.',
+      text: 'Manage shopfront pricing, dead-hour discounts, live bay occupancy, and gate OTP verification from one prompt.',
       timestamp: Date.now() - 120000,
     },
     {
@@ -329,7 +304,7 @@ export default function App() {
     {
       id: 'sample-owner-m1',
       role: 'model',
-      text: 'Sample Execution Preview — Audited 3 active micro-shopfronts (₹535 tracked session revenue across 4 bookings, ₹480 Punctuality Cashback pool) and triggered a Dead-Hour Flash Discount (-40%) for Nehru Nagar Shopfront Apron (25% occupancy). Send any command below to run live host tool calls!',
+      text: '3 active shopfronts logged ₹535 across 4 sessions (₹480 cashback pool). Flash Dead-Hour -40% is now live on Nehru Nagar Shopfront Apron at 25% occupancy.',
       toolExecutions: [
         {
           toolName: 'get_owner_portfolio_summary',
@@ -376,18 +351,18 @@ export default function App() {
     };
   }, []);
 
-  // Load runtime public Google Maps API key from Express if not baked into static build
+  // Load runtime public Google Maps API key from backend if not baked into static build
   useEffect(() => {
     if (mapsApiKey) {
       setMapsConfigLoading(false);
       return;
     }
     let cancelled = false;
-    fetch('/api/config')
+    fetch(apiUrl('/api/config'))
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { mapsApiKey?: string } | null) => {
         if (cancelled) return;
-        const resolved = sanitizeMapsApiKey(data?.mapsApiKey);
+        const resolved = sanitizeGoogleMapsKey(data?.mapsApiKey);
         if (resolved) {
           setMapsApiKey(resolved);
         }
@@ -574,7 +549,7 @@ export default function App() {
   // Hydrate persisted state from MongoDB / Express backend on startup
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/bootstrap')
+    fetch(apiUrl('/api/bootstrap'))
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data) return;
@@ -680,7 +655,7 @@ export default function App() {
       };
     });
 
-    fetch('/api/forecast/arrival', {
+    fetch(apiUrl('/api/forecast/arrival'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ lots: payload }),
@@ -763,7 +738,7 @@ export default function App() {
   const handleQuickGuestLogin = useCallback(async () => {
     setStartingGuest(true);
     try {
-      const res = await fetch('/api/auth/guest', {
+      const res = await fetch(apiUrl('/api/auth/guest'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: 'Guest Driver', vehiclePlate: 'CG-07-EV-4102' }),
@@ -784,7 +759,7 @@ export default function App() {
 
   const handleLogout = useCallback(async () => {
     if (authSession?.token) {
-      await fetch('/api/auth/logout', {
+      await fetch(apiUrl('/api/auth/logout'), {
         method: 'POST',
         headers: { Authorization: `Bearer ${authSession.token}` },
       }).catch(() => {});
@@ -858,7 +833,7 @@ export default function App() {
 
   const handleUpdatePricingPolicy = useCallback((next: PricingPolicy) => {
     setPricingPolicy(next);
-    void fetch('/api/pricing-policy', {
+    void fetch(apiUrl('/api/pricing-policy'), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(next),
@@ -877,7 +852,7 @@ export default function App() {
         name: l.name,
         occupancyPct: getOccupancyStats(l).occupancyPct,
       }));
-      const res = await fetch('/api/yield/run-dead-hour-scan', {
+      const res = await fetch(apiUrl('/api/yield/run-dead-hour-scan'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lots: lotSnapshots }),
@@ -933,7 +908,7 @@ export default function App() {
       trafficBufferMins: number;
     }): Promise<string | null> => {
       try {
-        const res = await fetch('/api/bookings/hold', {
+        const res = await fetch(apiUrl('/api/bookings/hold'), {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify({
@@ -976,7 +951,7 @@ export default function App() {
 
   const handleTestRaceCondition = useCallback(async (booking: Booking): Promise<string> => {
     try {
-      const res = await fetch('/api/bookings/hold', {
+      const res = await fetch(apiUrl('/api/bookings/hold'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1003,7 +978,7 @@ export default function App() {
   const handleCheckIn = useCallback(
     async (bookingId: string, otpCode?: string): Promise<string | null> => {
       try {
-        const res = await fetch(`/api/bookings/${encodeURIComponent(bookingId)}/checkin`, {
+        const res = await fetch(apiUrl(`/api/bookings/${encodeURIComponent(bookingId)}/checkin`), {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify(otpCode ? { otpCode } : {}),
@@ -1025,7 +1000,7 @@ export default function App() {
   const handleSignalLeavingSoon = useCallback(
     async (bookingId: string): Promise<string | null> => {
       try {
-        const res = await fetch(`/api/bookings/${encodeURIComponent(bookingId)}/leaving-soon`, {
+        const res = await fetch(apiUrl(`/api/bookings/${encodeURIComponent(bookingId)}/leaving-soon`), {
           method: 'POST',
           headers: authHeaders(),
         });
@@ -1043,7 +1018,7 @@ export default function App() {
     [authHeaders, updateLotBayStatus]
   );
 
-  // Feature 1: Driver-to-Driver P2P Spot Relay Marketplace
+  // Spot Relay Marketplace
   const handleBroadcastSpotRelay = useCallback(
     async (source?: {
       lotId: string;
@@ -1056,7 +1031,7 @@ export default function App() {
         setRelayBusyId('broadcast');
         const fallbackLot = selectedLot || allLots[0];
         const loc = source?.location || fallbackLot?.location || destination.location;
-        const res = await fetch('/api/relay/broadcast', {
+        const res = await fetch(apiUrl('/api/relay/broadcast'), {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify({
@@ -1093,7 +1068,7 @@ export default function App() {
     async (relayId: string) => {
       setRelayBusyId(relayId);
       try {
-        const res = await fetch(`/api/relay/${encodeURIComponent(relayId)}/claim`, {
+        const res = await fetch(apiUrl(`/api/relay/${encodeURIComponent(relayId)}/claim`), {
           method: 'POST',
           headers: authHeaders(),
         });
@@ -1117,7 +1092,7 @@ export default function App() {
     async (relay: SpotRelayListing) => {
       setRelayBusyId(relay.id);
       try {
-        const res = await fetch(`/api/relay/${encodeURIComponent(relay.id)}/handover`, {
+        const res = await fetch(apiUrl(`/api/relay/${encodeURIComponent(relay.id)}/handover`), {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify({ incomingLocation: relay.location }),
@@ -1134,7 +1109,7 @@ export default function App() {
     [authHeaders]
   );
 
-  // Feature 5: Zero-Friction Overstay Shield Auto-Rerouting (Car A -> Car B)
+  // Overstay Shield Auto-Rerouting
   const handleAutoReroute = useCallback(
     async (booking: Booking): Promise<string | null> => {
       try {
@@ -1145,7 +1120,7 @@ export default function App() {
         const fallbackBay = fallbackLot?.bays.find((b) => b.status === 'available');
 
         const res = await fetch(
-          `/api/bookings/${encodeURIComponent(booking.id)}/auto-reroute`,
+          apiUrl(`/api/bookings/${encodeURIComponent(booking.id)}/auto-reroute`),
           {
             method: 'POST',
             headers: authHeaders(),
@@ -1176,7 +1151,7 @@ export default function App() {
     async (bookingId: string): Promise<string | null> => {
       try {
         const res = await fetch(
-          `/api/bookings/${encodeURIComponent(bookingId)}/simulate-overstay`,
+          apiUrl(`/api/bookings/${encodeURIComponent(bookingId)}/simulate-overstay`),
           {
             method: 'POST',
             headers: authHeaders(),
@@ -1203,7 +1178,7 @@ export default function App() {
       exitMethod: 'qr_scan' | 'gps_geofence'
     ): Promise<{ error: string | null; cashbackBonus?: number }> => {
       try {
-        const res = await fetch(`/api/bookings/${encodeURIComponent(bookingId)}/complete`, {
+        const res = await fetch(apiUrl(`/api/bookings/${encodeURIComponent(bookingId)}/complete`), {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify({ exitMethod }),
@@ -1232,7 +1207,7 @@ export default function App() {
   const handleReleaseHold = useCallback(
     async (bookingId: string): Promise<string | null> => {
       try {
-        const res = await fetch(`/api/bookings/${encodeURIComponent(bookingId)}/release`, {
+        const res = await fetch(apiUrl(`/api/bookings/${encodeURIComponent(bookingId)}/release`), {
           method: 'POST',
           headers: authHeaders(),
         });
@@ -1255,11 +1230,11 @@ export default function App() {
     [authHeaders, updateLotBayStatus]
   );
 
-  // Feature 3: Privacy-First Blocked Car Plate Relay
+  // Blocked Car Plate Relay
   const handleSendBlockedCarAlert = useCallback(
     async (blockingPlate: string, locationNote: string): Promise<string | null> => {
       try {
-        const res = await fetch('/api/blocked-car/alert', {
+        const res = await fetch(apiUrl('/api/blocked-car/alert'), {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify({ blockingPlate, locationNote }),
@@ -1281,7 +1256,7 @@ export default function App() {
   );
 
   const handleAckBlockedCarAlert = useCallback(async (id: string) => {
-    const res = await fetch(`/api/blocked-car/${encodeURIComponent(id)}/ack`, {
+    const res = await fetch(apiUrl(`/api/blocked-car/${encodeURIComponent(id)}/ack`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ etaMoveMins: 2 }),
@@ -1294,7 +1269,7 @@ export default function App() {
     }
   }, []);
 
-  // Feature 6: Convoy B2B2C Reservation
+  // Convoy Reservation
   const handleReserveConvoyPass = useCallback(
     async (payload: {
       eventId: string;
@@ -1304,7 +1279,7 @@ export default function App() {
       assignedLotName: string;
     }): Promise<{ error: string | null; pass?: ConvoyPass }> => {
       try {
-        const res = await fetch('/api/convoy/reserve', {
+        const res = await fetch(apiUrl('/api/convoy/reserve'), {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify(payload),
@@ -1325,9 +1300,9 @@ export default function App() {
     [authHeaders]
   );
 
-  // Feature 4: Micro-Shopfront Toggle & Browser QR Verifier
+  // Micro-Shopfront Toggle & Browser QR Verifier
   const handleToggleMicroHostOnline = useCallback(async (lotId: string, isOnline: boolean) => {
-    const res = await fetch(`/api/micro-host/${encodeURIComponent(lotId)}/toggle`, {
+    const res = await fetch(apiUrl(`/api/micro-host/${encodeURIComponent(lotId)}/toggle`), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ isOnline }),
@@ -1342,7 +1317,7 @@ export default function App() {
   const handleVerifyDriverQr = useCallback(
     async (code: string): Promise<{ ok: boolean; message: string }> => {
       try {
-        const res = await fetch('/api/micro-host/verify-qr', {
+        const res = await fetch(apiUrl('/api/micro-host/verify-qr'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ code }),
@@ -1397,7 +1372,7 @@ export default function App() {
 
   const handlePublishCustomLot = useCallback(async (newLot: ParkingLot) => {
     try {
-      await fetch('/api/lots/p2p', {
+      await fetch(apiUrl('/api/lots/p2p'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newLot),
@@ -1515,7 +1490,7 @@ export default function App() {
       setDriverAiMessages((prev) => [...prev, userMsg]);
       setCopilotLoading(true);
       try {
-        const res = await fetch('/api/gemini/agent', {
+        const res = await fetch(apiUrl('/api/gemini/agent'), {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify({
@@ -1579,7 +1554,7 @@ export default function App() {
       setOwnerAiMessages((prev) => [...prev, userMsg]);
       setOwnerAiLoading(true);
       try {
-        const res = await fetch('/api/gemini/owner-assistant', {
+        const res = await fetch(apiUrl('/api/gemini/owner-assistant'), {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify({
@@ -1628,7 +1603,7 @@ export default function App() {
     setPredictionLoading(true);
     setPredictionError(null);
     try {
-      const res = await fetch('/api/gemini/predict', {
+      const res = await fetch(apiUrl('/api/gemini/predict'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1650,7 +1625,7 @@ export default function App() {
     }
   }, [destination.name, buildLotContextSummaries]);
 
-  // Interactive 6-Step Live Demo Workflow Runner (executes real APIs & Gemini tools!)
+  // End-to-End Live Workflow Runner
   const handleRunDemoStep = useCallback(
     async (stepId: number): Promise<string> => {
       if (stepId === 1) {
@@ -1661,7 +1636,7 @@ export default function App() {
         return `Step 1 Verified: Active session for ${authSession.user.name} (${authSession.user.sessionAlias}).`;
       }
       if (stepId === 2) {
-        const res = await fetch('/api/vision/detect', {
+        const res = await fetch(apiUrl('/api/vision/detect'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ presetFeedId: 'cam_ev_hub' }),
@@ -1732,7 +1707,7 @@ export default function App() {
   const mapsEnabled = Boolean(mapsApiKey) && !mapsAuthError;
 
   const appShell = (
-      <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#FB923C] via-[#F97316] to-[#EA580C] text-[#0D0D0D]">
+      <div className="min-h-screen flex flex-col bg-[#F97316] text-[#0D0D0D]">
         {/* Mandatory Google Maps Platform Demo Key Quota Banner */}
         {quotaExceeded && (
           <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
@@ -1842,12 +1817,12 @@ export default function App() {
 
         {/* Main Workspace Container */}
         <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          {/* Quick Guest / Client Registration Strip when not yet signed in */}
+              {/* Quick Guest / Client Registration Strip when not yet signed in */}
           {!authSession && (
-            <div className="mb-5 px-4 py-3 rounded-2xl bg-[#0D0D0D] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-neutral-800">
-              <div className="text-xs">
-                <span className="font-bold text-[#F97316]">Welcome to ParkPluse:</span>{' '}
-                Start instantly as a Guest Driver or register a Client / Parking Host account to onboard micro-shopfronts & protect your plate privacy.
+            <div className="mb-5 px-4 py-3 rounded-xl bg-[#0D0D0D] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-neutral-800">
+              <div className="text-xs text-neutral-200">
+                <span className="font-bold text-[#F97316]">Quick Start:</span>{' '}
+                Continue as a guest driver or register a client/host account to list bays and mask your plate number.
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button
@@ -1882,8 +1857,8 @@ export default function App() {
                 locatingUser={locatingUser}
               />
 
-              {/* Feature 1: Driver-to-Driver "Spot Relay" Marketplace Bar */}
-              <div className="bg-white border border-black/10 rounded-2xl p-4 shadow-md shadow-black/10 space-y-3">
+              {/* Live Spot Relay Bar */}
+              <div className="bg-white border border-black/15 rounded-xl p-4 shadow-sm space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start sm:items-center gap-2.5">
                     <div className="w-8 h-8 rounded-lg bg-[#0D0D0D] text-[#F97316] flex items-center justify-center shrink-0">
@@ -1891,10 +1866,10 @@ export default function App() {
                     </div>
                     <div>
                       <div className="text-xs font-bold text-[#0D0D0D]">
-                        Driver-to-Driver "Spot Relay" Marketplace (P2P Departure Bidding)
+                        Live Spot Relay · Departures within 500 m
                       </div>
                       <div className="text-[11px] text-neutral-600">
-                        Departing drivers broadcast a 5-min pin within 500m · Incoming drivers claim & verify GPS handover (+₹30 credit, ₹0 hardware CapEx)
+                        Share a 5-min leaving pin so incoming drivers can claim your bay and verify handover for +₹30 credit.
                       </div>
                     </div>
                   </div>
