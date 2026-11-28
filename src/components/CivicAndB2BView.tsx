@@ -66,6 +66,10 @@ export const CivicAndB2BView: React.FC<CivicAndB2BViewProps> = ({
   const [selectedEventId, setSelectedEventId] = useState<string>(convoyEvents[0]?.id || '');
   const activeEvent = convoyEvents.find((e) => e.id === selectedEventId) || convoyEvents[0] || null;
   const [selectedWaveId, setSelectedWaveId] = useState<string>(activeEvent?.waves[0]?.waveId || 'w1');
+  const resolvedWaveId =
+    activeEvent?.waves.some((w) => w.waveId === selectedWaveId)
+      ? selectedWaveId
+      : activeEvent?.waves[0]?.waveId || 'w1';
   const [attendeeName, setAttendeeName] = useState(defaultUserName || 'Guest Attendee');
   const [convoyPlate, setConvoyPlate] = useState(defaultPlate || 'CG-07-EV-4102');
   const [bookingConvoy, setBookingConvoy] = useState(false);
@@ -121,7 +125,7 @@ export const CivicAndB2BView: React.FC<CivicAndB2BViewProps> = ({
     const assignedLot = lots[0]?.name || 'Partner Micro-Lot · Main Gate';
     const res = await onReserveConvoyPass({
       eventId: activeEvent.id,
-      waveId: selectedWaveId,
+      waveId: resolvedWaveId,
       attendeeName: attendeeName.trim() || 'Guest Attendee',
       vehiclePlate: convoyPlate.trim() || 'CG-07-EV-4102',
       assignedLotName: assignedLot,
@@ -372,7 +376,7 @@ export const CivicAndB2BView: React.FC<CivicAndB2BViewProps> = ({
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {activeEvent.waves.map((wave) => {
-                      const active = selectedWaveId === wave.waveId;
+                      const active = resolvedWaveId === wave.waveId;
                       const remaining = Math.max(0, wave.capacity - wave.booked);
                       return (
                         <button

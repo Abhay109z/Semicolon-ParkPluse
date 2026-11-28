@@ -28,7 +28,8 @@ import { VisionDetectView } from './VisionDetectView';
 export type GeminiSubTab = 'copilot' | 'vision' | 'prediction' | 'owner';
 
 interface GeminiAiHubViewProps {
-  initialSubTab?: GeminiSubTab;
+  subTab: GeminiSubTab;
+  onChangeSubTab: (tab: GeminiSubTab) => void;
   destinationName: string;
   lots: ParkingLot[];
   authSession: AuthSession | null;
@@ -134,7 +135,8 @@ const ToolExecutionList: React.FC<{ executions: GeminiToolExecution[] }> = ({ ex
 };
 
 export const GeminiAiHubView: React.FC<GeminiAiHubViewProps> = ({
-  initialSubTab = 'copilot',
+  subTab,
+  onChangeSubTab,
   destinationName,
   lots,
   authSession,
@@ -154,29 +156,30 @@ export const GeminiAiHubView: React.FC<GeminiAiHubViewProps> = ({
   onQuickLockRecommendedLot,
   onRunDemoStep,
 }) => {
-  const [subTab, setSubTab] = useState<GeminiSubTab>(initialSubTab);
   const [driverInput, setDriverInput] = useState('');
   const [ownerInput, setOwnerInput] = useState('');
   const [runningStepId, setRunningStepId] = useState<number | null>(null);
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
-  const [demoLog, setDemoLog] = useState<string | null>(null);
-
+  const [demoLog, setDemoLog] = useState<{ ok: boolean; text: string } | null>(null);
   const [runningAllDemo, setRunningAllDemo] = useState(false);
 
   const handleStepClick = async (stepId: number) => {
     setRunningStepId(stepId);
     setDemoLog(null);
     try {
-      if (stepId === 2) setSubTab('vision');
-      if (stepId === 3) setSubTab('prediction');
-      if (stepId === 4 || stepId === 5) setSubTab('copilot');
-      if (stepId === 6) setSubTab('owner');
+      if (stepId === 2) onChangeSubTab('vision');
+      if (stepId === 3) onChangeSubTab('prediction');
+      if (stepId === 4 || stepId === 5) onChangeSubTab('copilot');
+      if (stepId === 6) onChangeSubTab('owner');
       const msg = await onRunDemoStep(stepId);
       setCompletedSteps((prev) => (prev.includes(stepId) ? prev : [...prev, stepId]));
-      setDemoLog(msg);
+      setDemoLog({ ok: true, text: msg });
       return true;
     } catch (err: unknown) {
-      setDemoLog(err instanceof Error ? err.message : 'Demo step encountered an error.');
+      setDemoLog({
+        ok: false,
+        text: err instanceof Error ? err.message : 'Demo step encountered an error.',
+      });
       return false;
     } finally {
       setRunningStepId(null);
@@ -244,7 +247,7 @@ export const GeminiAiHubView: React.FC<GeminiAiHubViewProps> = ({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setSubTab(tab.id)}
+                onClick={() => onChangeSubTab(tab.id)}
                 className={`px-3.5 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                   active ? 'bg-[#0D0D0D] text-white' : 'text-neutral-600 hover:text-[#0D0D0D]'
                 }`}
@@ -317,9 +320,17 @@ export const GeminiAiHubView: React.FC<GeminiAiHubViewProps> = ({
         </div>
 
         {demoLog && (
-          <div className="px-3.5 py-2.5 rounded-xl bg-neutral-900 border border-[#F97316]/60 text-xs text-neutral-200 flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#F97316] shrink-0" />
-            <span>{demoLog}</span>
+          <div
+            className={`px-3.5 py-2.5 rounded-xl border text-xs flex items-center gap-2 ${
+              demoLog.ok
+                ? 'bg-neutral-900 border-emerald-500/60 text-neutral-100'
+                : 'bg-red-950/80 border-red-500/70 text-red-100'
+            }`}
+          >
+            <Sparkles
+              className={`w-4 h-4 shrink-0 ${demoLog.ok ? 'text-emerald-400' : 'text-red-400'}`}
+            />
+            <span>{demoLog.text}</span>
           </div>
         )}
       </div>

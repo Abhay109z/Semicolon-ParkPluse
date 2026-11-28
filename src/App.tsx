@@ -1351,7 +1351,7 @@ export default function App() {
   );
 
   const handleSendDriverAiPrompt = useCallback(
-    async (prompt: string) => {
+    async (prompt: string): Promise<{ ok: boolean; error?: string }> => {
       const userMsg: GeminiChatMessage = {
         id: `u-${Date.now()}`,
         role: 'user',
@@ -1387,16 +1387,19 @@ export default function App() {
             timestamp: Date.now(),
           },
         ]);
+        return { ok: true };
       } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Unable to reach Gemini agent.';
         setDriverAiMessages((prev) => [
           ...prev,
           {
             id: `e-${Date.now()}`,
             role: 'model',
-            text: `Error: ${err instanceof Error ? err.message : 'Unable to reach Gemini agent.'}`,
+            text: `Error: ${message}`,
             timestamp: Date.now(),
           },
         ]);
+        return { ok: false, error: message };
       } finally {
         setCopilotLoading(false);
       }
@@ -1412,7 +1415,7 @@ export default function App() {
   );
 
   const handleSendOwnerAiPrompt = useCallback(
-    async (prompt: string) => {
+    async (prompt: string): Promise<{ ok: boolean; error?: string }> => {
       const userMsg: GeminiChatMessage = {
         id: `ou-${Date.now()}`,
         role: 'user',
@@ -1446,16 +1449,20 @@ export default function App() {
             timestamp: Date.now(),
           },
         ]);
+        return { ok: true };
       } catch (err: unknown) {
+        const message =
+          err instanceof Error ? err.message : 'Unable to reach Gemini Owner Assistant.';
         setOwnerAiMessages((prev) => [
           ...prev,
           {
             id: `oe-${Date.now()}`,
             role: 'model',
-            text: `Error: ${err instanceof Error ? err.message : 'Unable to reach Gemini Owner Assistant.'}`,
+            text: `Error: ${message}`,
             timestamp: Date.now(),
           },
         ]);
+        return { ok: false, error: message };
       } finally {
         setOwnerAiLoading(false);
       }
@@ -1463,7 +1470,7 @@ export default function App() {
     [authHeaders, ownerAiMessages, buildLotContextSummaries, applyGeminiUiActions]
   );
 
-  const handleRunAiPrediction = useCallback(async () => {
+  const handleRunAiPrediction = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
     setPredictionLoading(true);
     setPredictionError(null);
     try {
@@ -1478,8 +1485,12 @@ export default function App() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'AI prediction failed.');
       setAiPrediction(data.prediction as GeminiParkingPrediction);
+      return { ok: true };
     } catch (err: unknown) {
-      setPredictionError(err instanceof Error ? err.message : 'Unable to generate AI prediction.');
+      const message =
+        err instanceof Error ? err.message : 'Unable to generate AI prediction.';
+      setPredictionError(message);
+      return { ok: false, error: message };
     } finally {
       setPredictionLoading(false);
     }
@@ -1511,25 +1522,29 @@ export default function App() {
         return `Step 2 Verified: Gemini Vision detected ${result.freeCount} free / ${result.occupiedCount} occupied bays in ${result.inferenceMs}ms and synced live inventory!`;
       }
       if (stepId === 3) {
-        await handleRunAiPrediction();
+        const out = await handleRunAiPrediction();
+        if (!out.ok) throw new Error(out.error || 'AI parking prediction failed.');
         return `Step 3 Verified: Gemini AI generated a 60-minute occupancy & ₹ surge trajectory for ${destination.name}.`;
       }
       if (stepId === 4) {
-        await handleSendDriverAiPrompt(
+        const out = await handleSendDriverAiPrompt(
           'Find the best available parking lot with shortest doorstep time and lock a bay for 2 hours right now.'
         );
+        if (!out.ok) throw new Error(out.error || 'Gemini Parking Copilot lock failed.');
         return 'Step 4 Verified: Gemini Agent executed search_and_rank_parking() + lock_parking_bay() — check Gate Pass for your live QR & OTP!';
       }
       if (stepId === 5) {
-        await handleSendDriverAiPrompt(
+        const out = await handleSendDriverAiPrompt(
           'Broadcast a 5-minute P2P Spot Relay and send a privacy-first Blocked Car siren for CG-07-EV-4102 at Gate 2.'
         );
+        if (!out.ok) throw new Error(out.error || 'Gemini Spot Relay & Siren step failed.');
         return 'Step 5 Verified: Gemini Agent invoked broadcast_spot_relay() + send_blocked_car_siren() over real-time Socket.io!';
       }
       if (stepId === 6) {
-        await handleSendOwnerAiPrompt(
+        const out = await handleSendOwnerAiPrompt(
           'Audit portfolio revenue, set Flash Dead-Hour discount to 45%, and run a live Dead-Hour Flash Yield Sweep now.'
         );
+        if (!out.ok) throw new Error(out.error || 'Gemini Owner Assistant yield sweep failed.');
         return 'Step 6 Verified: Gemini Owner Assistant executed get_owner_portfolio_summary(), update_pricing_policy(), and run_dead_hour_yield_sweep()!';
       }
       return 'Step completed.';
@@ -2324,8 +2339,8 @@ export default function App() {
 
           {activeTab === 'ai' && (
             <GeminiAiHubView
-              key={geminiSubTab}
-              initialSubTab={geminiSubTab}
+              subTab={geminiSubTab}
+              onChangeSubTab={setGeminiSubTab}
               destinationName={destination.name}
               lots={allLots}
               authSession={authSession}
@@ -2338,9 +2353,15 @@ export default function App() {
               predictionError={predictionError}
               copilotLoading={copilotLoading}
               ownerLoading={ownerAiLoading}
-              onSendDriverPrompt={handleSendDriverAiPrompt}
-              onSendOwnerPrompt={handleSendOwnerAiPrompt}
-              onRunPrediction={handleRunAiPrediction}
+              onSendDriverPrompt={async (p) => {
+                await handleSendDriverAiPrompt(p);
+              }}
+              onSendOwnerPrompt={async (p) => {
+                await handleSendOwnerAiPrompt(p);
+              }}
+              onRunPrediction={async () => {
+                await handleRunAiPrediction();
+              }}
               onSyncVisionToLot={handleSyncVisionToLot}
               onQuickLockRecommendedLot={(lotId) => {
                 const match = allLots.find((l) => l.id === lotId) || allLots[0];
